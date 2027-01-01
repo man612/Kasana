@@ -121,7 +121,16 @@ void main() {
     await vault.write('${sync.scope}.outbox', null);
     await reopen();
     await restoreDispatch(sync.db, api.queue);
-    expect((await api.queue.pending()).single, command);
+    expect((await api.queue.pending()).single, {...command, 'recovered': true});
+    await expectLater(
+      sync.deliver(
+        exchange: (path, {body, key}) async {
+          expect(body, isNull);
+          return api.exchange(path, body: body, key: key);
+        },
+      ),
+      throwsA(isA<Refusal>().having((e) => e.status, 'recovered', 409)),
+    );
     expect(
       await api.queue.checkReceipts(
         api.exchange,
@@ -224,6 +233,11 @@ void main() {
                 'accountName': reviewed.name,
                 'categoryName': reviewed.categoryNames[0],
                 'categoryKey': 'food',
+                'comparison': {
+                  'since': rule.since,
+                  'zone': 'WIB',
+                  'linked': [],
+                },
               });
               await phone.request(
                 renameAccount ? '/accounts/$a' : '/categories/$food',
@@ -328,6 +342,11 @@ void main() {
                   'approval': {
                     ...body['approval'] as Json,
                     'categoryKey': 'food',
+                    'comparison': {
+                      'since': rule.since,
+                      'zone': 'WIB',
+                      'linked': [],
+                    },
                   },
                 },
                 key: otherKey,

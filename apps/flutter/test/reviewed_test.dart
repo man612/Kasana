@@ -27,12 +27,26 @@ void main() {
   test(
     'Izin keluar lama hanya boleh memeriksa bukti atau membatalkan',
     () async {
-      for (final applied in [true, false]) {
+      for (final (applied, labelled) in [
+        (true, true),
+        (true, false),
+        (false, true),
+        (false, false),
+      ]) {
         final queue = ReviewedQueue(owner, Memory());
         await queue.enqueue({
           ...order,
           'local': coffee.id,
           'approvedName': 'Harian',
+          if (labelled)
+            'body': {
+              ...order['body'] as Json,
+              'approval': {
+                'accountName': 'Harian',
+                'categoryName': 'Makan',
+                'categoryKey': 'food',
+              },
+            },
         });
         Future<Json> exchange(String path, {Json? body, String? key}) async {
           if (path == '/user') return {'id': 1};

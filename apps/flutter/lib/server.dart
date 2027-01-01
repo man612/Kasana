@@ -260,7 +260,8 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         ready = true;
         if (changed &&
             pending.isNotEmpty &&
-            approvalConflict(pending.first) != null) {
+            (approvalConflict(pending.first) != null ||
+                pending.first['conflict'] == true)) {
           notice = '';
         }
       }
@@ -414,9 +415,12 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
 
   Widget pendingPanel() {
     final cancelling = pending.first['cancel'] == true;
-    final legacy = ReviewedQueue.requiresNewApproval(pending.first);
+    final needsApproval = ReviewedQueue.requiresNewApproval(pending.first);
+    final stamp = pending.first['body']?['approval']?['comparison']?['zone'];
+    final zone = stamp is String ? zones.indexOf(stamp) : -1;
     final difference = approvalConflict(pending.first);
-    final canRetry = !legacy && difference == null;
+    final conflict = pending.first['conflict'] == true;
+    final canRetry = !needsApproval && !conflict && difference == null;
     final scheduleName =
         pending.first['scheduleName'] ??
         (pendingSchedule != null
@@ -438,6 +442,8 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
               child: txt(
                 cancelling
                     ? 'Pembatalan tertunda'
+                    : conflict && difference == null
+                    ? 'Pengiriman ditahan'
                     : difference != null
                     ? 'Periksa perubahan'
                     : 'Menunggu bukti',
@@ -466,6 +472,12 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         gap(12),
         group(
           [
+            if (zone >= 0)
+              info(
+                'Tanggal',
+                '${dateLabel(localTime(DateTime.parse(pending.first['body']['payload']['time']), zone))} · $stamp',
+                inset: 7,
+              ),
             info('Tujuan awal', destination, inset: 7),
             if (pending.first['body']['approval']?['categoryName']
                 case final String category)
@@ -492,15 +504,21 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
           14,
           muted,
         ),
-      ] else if (legacy && !cancelling)
+      ] else if (needsApproval && !cancelling)
         txt(
-          'Izin lama tanpa nama kategori. Jika belum tercatat, minta pembatalan lalu periksa lagi sebelum mengirim manual.',
+          'Antrean ini perlu diperiksa ulang. Jika belum tercatat, minta pembatalan lalu tinjau kembali transaksi lokal.',
           14,
           lemon,
         )
       else if (difference != null && !cancelling)
         txt(
           'Periksa apakah transaksi sudah tercatat sebelum meminta pembatalan.',
+          14,
+          muted,
+        )
+      else if (conflict && !cancelling)
+        txt(
+          'Periksa bukti dulu. Jika belum tercatat, minta pembatalan lalu bandingkan transaksi mirip.',
           14,
           muted,
         )

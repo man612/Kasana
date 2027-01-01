@@ -151,6 +151,12 @@ Dalam Buku server pilih **Periksa transaksi mirip** untuk catatan searah dengan 
 
 Gunakan **aplikasi dan API dari revisi yang sama**. [Periksa perubahan](../../docs/review-flutter-indonesia/tujuan/README.md) membedakan izin tertahan sebelum pengiriman dari perintah yang memerlukan bukti. Server memeriksa nama rekening dan kategori serta kunci kategori di dalam transaksi database. Izin yang masih menunggu di versi 8 ditahan karena tidak menyertakan nama kategori saat pengguna memberi izin. Untuk perintah lama yang sudah disiapkan, periksa bukti dahulu. Jika tidak ada bukti, minta pembatalan dan pastikan hasilnya sebelum melakukan pengiriman manual. Jangan menghapus data aplikasi untuk mengatasi antrean.
 
+### Bila saldo sama tetapi pengiriman ditahan
+
+Dalam alur **Kirim saat terhubung?**, server membandingkan ID dan versi transaksi biasa sesudah izin masuk yang memiliki rekening, nominal, arah dan hari kalender yang sama. Hari mengikuti zona buku lokal saat pemeriksaan. Jika ada perubahan yang belum ditinjau, buka **Periksa bukti**. Tanpa bukti, pilih **Minta pembatalan** dan periksa hasilnya. Menutup konfirmasi dengan Kembali tidak mengirim permintaan pembatalan.
+
+Jika perintah dibatalkan, tunggu pemeriksaan masuk lalu bandingkan transaksi mirip. Tautkan hanya jika kedua catatan mewakili transaksi yang sama. Untuk pembelian sah kedua, pastikan catatan sebelumnya sudah ditautkan dan periksa jurnal sebelum mengirim manual. [Skenario saldo tetap](../../docs/review-flutter-indonesia/serentak/README.md) mencakup batas hari Indonesia dan pengiriman ganda dengan UUID sama. Perintah lama yang belum memakai pembandingan ini, antrean hasil pemulihan dari SQLCipher tanpa bukti status terakhir, serta konflik server memerlukan pemeriksaan atau pembatalan sebelum melanjutkan. Gunakan aplikasi dan API dari revisi yang sama.
+
 ### Salin transaksi setelah diperiksa
 
 1. Buka **Kirim dari buku lokal**, pilih transaksi dan petakan rekening server secara eksplisit. Untuk transfer pilih dua rekening berbeda. Periksa tanggal, kategori dan saldo lalu tekan **Kirim transaksi**. Saldo awal tidak dikirim. UUID percobaan disimpan di SQLite, antrean menunggu bukti sebelum transaksi keluar dari daftar.

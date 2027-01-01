@@ -187,10 +187,12 @@ Json reviewCommand(
 }
 
 class ReviewedQueue {
-  // v8 did not include a category label in the approved body. A historical
-  // receipt or settlement can close it, but it must never be posted again.
+  // Old prepared commands lack a category label or the late-commit check.
+  // Preserve their exact body for receipt lookup and settlement only.
   static bool requiresNewApproval(Json row) =>
-      row['approvedName'] != null && row['body']['approval'] == null;
+      row['approvedName'] != null &&
+      (row['recovered'] == true ||
+          row['body']['approval']?['comparison'] == null);
 
   final Owner owner;
   final Vault vault;
@@ -321,7 +323,9 @@ class ReviewedQueue {
         if (stopped()) break;
       }
       if (proof == null) {
-        if (!cancel && requiresNewApproval(row)) throw const Refusal(409);
+        if (!cancel && (requiresNewApproval(row) || row['conflict'] == true)) {
+          throw const Refusal(409);
+        }
         if (cancel) {
           proof = await send(
             '/transactions/reviewed/settle',
@@ -337,7 +341,17 @@ class ReviewedQueue {
           if (stopped()) break;
           proof = await send(receipt, key: id);
         } else {
-          proof = await send('/transactions/reviewed', body: body, key: id);
+          try {
+            proof = await send('/transactions/reviewed', body: body, key: id);
+          } on Refusal catch (error) {
+            if (row['approvedName'] != null && error.status == 409) {
+              // Never silently retry after the server rejected the original
+              // comparison, even when the account balance later matches.
+              row['conflict'] = true;
+              await _write(rows);
+            }
+            rethrow;
+          }
         }
       }
       if (stopped()) break;

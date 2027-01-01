@@ -130,6 +130,14 @@ const commandSchema = z.discriminatedUnion('operation', [
         accountName: z.string().min(1).max(255),
         categoryName: z.string().min(1).max(255),
         categoryKey: z.enum(['food', 'transportation', 'shopping', 'income']),
+        // Legacy commands may still be replayed to read a committed receipt.
+        comparison: z
+          .strictObject({
+            since: z.string().datetime(),
+            zone: z.enum(['WIB', 'WITA', 'WIT']),
+            linked: z.array(z.strictObject({ id: uuid, version: uuid })).max(256),
+          })
+          .optional(),
       })
       .optional(),
   }),

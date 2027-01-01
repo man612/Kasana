@@ -31,6 +31,7 @@ import { Op, QueryTypes } from 'sequelize';
 
 import { createTransaction } from './create-transaction';
 import { deleteTransaction } from './delete-transaction';
+import { sameIncomingEntries, type IncomingComparison } from './incoming';
 import { checkInstallment, installmentParts } from './reviewed-installments';
 import { deleteTrashed } from './trash/delete-trashed';
 import { restoreTrashed } from './trash/restore-trashed';
@@ -69,7 +70,7 @@ export type BookCommand = Reviewed &
     | {
         operation: 'post';
         payload: Parameters<typeof deserializeCreateTransaction>[0];
-        approval?: { accountName: string; categoryName: string; categoryKey: string };
+        approval?: { accountName: string; categoryName: string; categoryKey: string; comparison?: IncomingComparison };
       }
     | { operation: 'adjust'; payload: { targetBalance: number; note?: string; time?: string } }
     | { operation: 'trash' | 'restore' | 'purge' }
@@ -580,6 +581,18 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
         lock: true,
       });
       if (!category || category.key !== expected.categoryKey || category.name !== expected.categoryName)
+        throw conflict();
+      if (
+        !expected.comparison ||
+        !body.time ||
+        !body.transactionType ||
+        !(await sameIncomingEntries(
+          actor,
+          primary,
+          { time: body.time, amount: body.amount, transactionType: body.transactionType },
+          expected.comparison,
+        ))
+      )
         throw conflict();
     }
     // A reviewed two-source expense may only create a fresh manual leg.

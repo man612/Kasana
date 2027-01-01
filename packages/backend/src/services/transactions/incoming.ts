@@ -1,4 +1,5 @@
-import { ACCOUNT_CATEGORIES, ACCOUNT_TYPES, isDedicatedFlowAccountCategory } from '@bt/shared/types';
+import { ACCOUNT_CATEGORIES, ACCOUNT_TYPES, TRANSACTION_TYPES, isDedicatedFlowAccountCategory } from '@bt/shared/types';
+import { Money } from '@common/types/money';
 import { NotFoundError } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import { findTransactions } from '@models/transactions-query';
@@ -37,4 +38,53 @@ export async function listIncoming(
     hasNext: rows.length > 50,
     items: rows.slice(0, 50).map(({ id, reviewVersion, createdAt }) => ({ id, reviewVersion, createdAt })),
   };
+}
+
+export type IncomingComparison = {
+  since: string;
+  zone: 'WIB' | 'WITA' | 'WIT';
+  linked: { id: string; version: string }[];
+};
+
+// Call only after locking the owned source account, in the posting transaction.
+// Compare the complete set, not just its size. A late commit can have an older
+// createdAt or a smaller UUID than the last page cursor seen by the phone.
+export async function sameIncomingEntries(
+  actor: number,
+  accountId: string,
+  entry: { time: string; amount: number; transactionType: TRANSACTION_TYPES },
+  comparison: IncomingComparison,
+) {
+  const { since, zone, linked } = comparison;
+  const expected = new Map(linked.map((item) => [item.id, item.version]));
+  const offset = { WIB: 7, WITA: 8, WIT: 9 }[zone] * 3_600_000;
+  const day = 86_400_000;
+  const start = Math.floor((Date.parse(entry.time) + offset) / day) * day - offset;
+  const boundary = new Date(since);
+  if (
+    expected.size !== linked.length ||
+    expected.size > 256 ||
+    !Number.isFinite(start) ||
+    !Number.isFinite(boundary.getTime()) ||
+    boundary.getTime() > Date.now()
+  )
+    return false;
+  const rows = await findTransactions({
+    access: { creator: actor },
+    planned: 'exclude',
+    balanceAdjustments: 'exclude',
+    transfers: 'exclude',
+    completeness: { page: { offset: 0, limit: expected.size + 1 } },
+    attributes: ['id', 'reviewVersion'],
+    where: {
+      accountId,
+      transactionType: entry.transactionType,
+      amount: Money.fromDecimal(entry.amount).toCents(),
+      time: { [Op.gte]: new Date(start), [Op.lt]: new Date(start + day) },
+      createdAt: { [Op.gt]: boundary },
+    },
+    order: [['id', 'ASC']],
+    lock: true,
+  });
+  return rows.length === expected.size && rows.every((row) => expected.get(row.id) === row.reviewVersion);
 }

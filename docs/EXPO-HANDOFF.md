@@ -1,6 +1,15 @@
 # Lajur. • 2 Januari 2027 WIB
 
-## Flutter · tujuan pengiriman berubah
+## Flutter · transaksi serentak dengan saldo tetap
+
+Lanjutan [ca35fe2c6](https://github.com/man612/Kasana/commit/ca35fe2c6d6e59f4fa13a510638b9398e8b635bb) di `product/flutter-indonesia`. [Bukti saldo, tampilan dan video](review-flutter-indonesia/serentak/README.md) · [Matriks](FLUTTER-PARITAS.md) · [CI tahap sebelumnya lulus](https://github.com/man612/Kasana/actions/runs/53173497549).
+
+- Pasangkan Flutter dengan API dari revisi yang sama. Untuk pengiriman otomatis setelah izin, [Flutter](../apps/flutter/lib/data/outgoing.dart) menyertakan ID dan versi transaksi sejenis yang telah ditautkan. [Server](../packages/backend/src/services/transactions/incoming.ts) memeriksa himpunan setelah mengunci rekening dan sebelum menulis. Berlaku untuk transaksi biasa setelah izin, arah dan nominal sama, dengan hari sesuai zona buku lokal saat pemindaian. Di atas 256 tautan sejenis, tinjau manual. Tidak ada perubahan skema database.
+- Konflik 409 dari pengiriman berizin mencegah kirim ulang. Periksa bukti, minta pembatalan bila perlu, lalu tinjau transaksi mirip. Aturan ini juga mencegah pengiriman ulang perintah lama tanpa data pembandingan dan antrean yang dipulihkan dari SQLCipher saat status brankas hilang. Transaksi yang telah diterima tetap memiliki bukti.
+- 101 tes host dan 11 integrasi API lulus. [Uji WIB, WITA dan WIT](../apps/flutter/tool/simultaneous_test.dart) juga diulang dengan dua pengiriman paralel ber-UUID sama. Hasil akhir Rp88.000 dan enam baris di masing-masing buku. Analisis Flutter, typecheck backend, format dan lint terkait bersih. Tampilan dan gerak direkam pada Flutter host tanpa zoom. Perangkat Android, HTTPS di HP, TalkBack dan iOS belum teruji.
+- Berikutnya, lanjutkan pembalikan periode tagihan dan penautan pembayaran lama. Audit kepemilikan, keterkaitan jurnal dan efek saldo sebelum menambah aksi. [Revert lama](../packages/backend/src/services/subscriptions/revert-period.ts) dapat menghapus transaksi otomatis secara permanen dan menghapus periode berikut. [Controller lama](../packages/backend/src/controllers/subscriptions/revert-period.ts) hanya menerima ID. Pisahkan koreksi tanpa mutasi jurnal dari pembalikan uang, periksa versi dan efek pada periode berikutnya, lalu uji dua sesi serta respons hilang. Jangan membatalkan transaksi manual pengguna untuk membalik penanda periode. Selesaikan juga pemeriksaan lintas perangkat ketika tersedia. Jangan gabungkan ke main atau rilis.
+
+## Arsip · Flutter, tujuan pengiriman berubah
 
 Lanjutan [e21be1899](https://github.com/man612/Kasana/commit/e21be1899916ca3c93a8c387e790ad5e8be73192) di `product/flutter-indonesia`. [Bukti UI, saldo, rekaman dan batas](review-flutter-indonesia/tujuan/README.md) · [Matriks](FLUTTER-PARITAS.md) · [CI tahap sebelumnya lulus](https://github.com/man612/Kasana/actions/runs/53172240554).
 

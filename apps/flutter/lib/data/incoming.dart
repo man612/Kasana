@@ -72,6 +72,7 @@ extension Incoming on BookBridge {
     IncomingRule rule, {
     required bool Function() active,
     void Function(List<IncomingMatch>)? onHeld,
+    void Function(String local, String remote, String version)? onLinked,
   }) async {
     final seen = book;
     bool current() => active() && scope == rule.scope && identical(seen, book);
@@ -126,6 +127,13 @@ extension Incoming on BookBridge {
         cursor = id;
       }
       final known = await db.matches(scope, versions.keys.toList());
+      if (onLinked != null) {
+        for (final entry in known.entries) {
+          if (entry.value.source == rule.source) {
+            onLinked(entry.value.id, entry.key, versions[entry.key]!);
+          }
+        }
+      }
       final ids = versions.keys.where((id) => !known.containsKey(id)).toList();
       if (ids.isNotEmpty) {
         if (!current()) throw const Refusal(409);

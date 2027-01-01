@@ -26,7 +26,7 @@ class _Feed extends ServerSession {
   Future<bool> restore() async => true;
   int count = 0, calls = 0, posts = 0;
   String categoryName = 'Makan di luar';
-  bool renameAtPost = false;
+  bool renameAtPost = false, conflictAtPost = false;
   bool offline = false, stale = false;
   Future<void> Function()? during;
   String id(int i) =>
@@ -72,6 +72,11 @@ class _Feed extends ServerSession {
           'accountName': 'Harian',
           'categoryName': 'Makan di luar',
           'categoryKey': 'food',
+          'comparison': {
+            'since': '2025-01-01T00:00:00.000Z',
+            'zone': 'WIB',
+            'linked': [],
+          },
         });
         expect(command['payload']['amount'], 12000);
         expect(command['payload']['accountId'], 'a');
@@ -82,6 +87,7 @@ class _Feed extends ServerSession {
         );
         expect(command['accounts'].single['balance'], 250000);
         posts++;
+        if (conflictAtPost) throw const Refusal(409);
         if (renameAtPost) {
           categoryName = 'Kebutuhan rumah';
           throw const Refusal(409);
@@ -458,6 +464,74 @@ void main() {
       expect(link.book.total, 985000);
     },
   );
+
+  for (final width in [320, 393]) {
+    testWidgets('Saldo sama, periksa bukti tanpa kirim ulang di $width dp', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+      addTearDown(t.view.reset);
+      final api = _Feed()..conflictAtPost = true;
+      final link = await _setup(api);
+      await link.enableIncoming('a', 0, active: () => true);
+      final rule = (await link.db.rules(link.scope)).single;
+      await link.pull(rule, active: () => true);
+      await link.local.postApproved(
+        Line('Sarapan', -12000, 0, 0, DateTime.utc(2025, 1, 2), 'QRIS'),
+        (await link.db.targets(link.scope)).single,
+      );
+      final shot = GlobalKey();
+      await t.pumpWidget(
+        page(shot, ServerPage(api, hidden: false, local: link.local)),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Pengiriman ditahan'), findsOneWidget);
+      expect(find.text('2 Jan 2025 · WIB'), findsOneWidget);
+      expect(find.text('Kirim ulang'), findsNothing);
+      expect(find.text('Coba otomatis hingga 3 kali'), findsNothing);
+      final record =
+          width == 320 &&
+          Platform.environment['RACE_MOTION'] == '1' &&
+          Platform.environment['RECEIPT_OUT'] != null;
+      var frame = 0;
+      Future<void> sample(int frames) async {
+        if (!record) return;
+        for (var i = 0; i < frames; i++) {
+          await t.pump(const Duration(milliseconds: 40));
+          await capture(
+            t,
+            shot,
+            width,
+            'frame-${(frame++).toString().padLeft(3, '0')}',
+          );
+        }
+      }
+
+      await capture(t, shot, width, 'tahan');
+      await sample(22);
+      await t.tap(find.text('Periksa bukti'));
+      await sample(18);
+      await t.pumpAndSettle();
+      expect(api.posts, 1);
+      expect(find.text('Kirim ulang'), findsNothing);
+      await capture(t, shot, width, 'bukti');
+      await sample(20);
+      await t.tap(find.text('Minta pembatalan'));
+      await sample(15);
+      await t.pumpAndSettle();
+      expect(find.text('Periksa dan batalkan'), findsOneWidget);
+      await capture(t, shot, width, 'batal');
+      await sample(24);
+      await t.binding.handlePopRoute();
+      await sample(16);
+      await t.pumpAndSettle();
+      expect((await api.queue.pending()).single['conflict'], true);
+      expect((await api.queue.pending()).single['cancel'], isNull);
+      expect(api.posts, 1);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   testWidgets(
     'Izin keluar konflik setelah pemeriksaan, tanpa tombol kirim ulang',
