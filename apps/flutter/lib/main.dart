@@ -492,6 +492,8 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
             info('Buku server', 'Masuk / lanjutkan'),
             id: 'server',
           ),
+        if (serverOrigin.isNotEmpty && controller.workspace.store != null)
+          StopIncoming(controller.workspace.store!),
         button(
           'Design Studio',
           () {

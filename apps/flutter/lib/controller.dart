@@ -188,6 +188,21 @@ class BookController extends Notifier<Book> {
     state = next;
   });
 
+  Future<void> receiveBatch(
+    Book seen,
+    IncomingRule rule,
+    List<IncomingEntry> rows,
+    bool Function() active,
+  ) => _enqueue(() async {
+    if (!identical(state, seen) || !active()) throw StateError('Buku berubah');
+    var next = state.refresh(workspace.clock());
+    for (final row in rows) {
+      next = next.post(row.line);
+    }
+    await workspace.store!.receiveBatch(rule, rows, active);
+    state = next;
+  });
+
   Future<void> receive(
     String scope,
     String remote,

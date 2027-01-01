@@ -3,6 +3,7 @@ import { dateBound } from '@common/lib/zod/custom-types';
 import { createController } from '@controllers/helpers/controller-factory';
 import { ValidationError } from '@js/errors';
 import { createKeyedTransfer, settleTransfer } from '@services/transactions/create-keyed-transfer';
+import { listIncoming } from '@services/transactions/incoming';
 import { readBookReceipt, runBookCommand, settleBookCommand } from '@services/transactions/reviewed-command';
 import { listInstallments } from '@services/transactions/reviewed-installments';
 import { z } from 'zod';
@@ -202,4 +203,16 @@ export const reviewedTransfer = createController(
       review: body.review,
     }),
   }),
+);
+
+export const incoming = createController(
+  z.object({
+    query: z
+      .strictObject({ accountId: uuid, since: z.string().datetime().optional(), after: uuid.optional() })
+      .refine((q) => !q.after || !!q.since),
+  }),
+  async ({ user, query, res }) => {
+    res.set('Cache-Control', 'private, no-store');
+    return { data: await listIncoming(user.id, query) };
+  },
 );

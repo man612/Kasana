@@ -9,6 +9,34 @@ import 'package:lajur/data/protected.dart';
 import 'reviewed_test.dart' show Memory;
 
 void main() {
+  test('SQLCipher v5 menjaga tautan dan tidak memberi izin otomatis', () async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/versi5.db');
+    final vault = Memory();
+    final db = await openProtected(file, vault);
+    await db.account(0, const Account('Saku', 10000, 0));
+    final old = Line('Tertaut', -1500, 0, 0, DateTime.now().toUtc(), 'Tunai');
+    await db.receive('pemilik', 'lama', old, 'asal');
+    await db.customStatement('DROP TABLE incoming');
+    await db.customStatement('PRAGMA user_version=5');
+    await db.close();
+    final migrated = await openProtected(file, vault);
+    addTearDown(migrated.close);
+    expect(await migrated.incomingPermissions(), isEmpty);
+    expect((await migrated.read()).total, 8500);
+    expect((await migrated.copyLinks('pemilik'))['lama']?.id, old.id);
+    await expectLater(
+      migrated.allow(
+        IncomingRule('asing', 'asal', 0, '2026-01-01T00:00:00Z', 'r', {
+          'makan': 0,
+        }),
+        () => true,
+      ),
+      throwsStateError,
+    );
+    expect(await migrated.incomingPermissions(), isEmpty);
+  });
   for (final legacy in [false, true]) {
     test(
       'SQLCipher · buka ulang, kehilangan kunci dan integritas · migrasi $legacy',

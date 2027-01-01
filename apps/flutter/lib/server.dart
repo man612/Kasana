@@ -10,6 +10,7 @@ import 'components.dart';
 import 'controller.dart';
 import 'data/bills.dart';
 import 'data/bridge.dart';
+import 'data/ledger.dart';
 import 'data/loan_projection.dart';
 import 'data/loans.dart';
 import 'data/organizer.dart';
@@ -23,6 +24,7 @@ part 'resources.dart';
 part 'bills.dart';
 part 'loans.dart';
 part 'exchange.dart';
+part 'incoming.dart';
 part 'copy_report.dart';
 part 'access.dart';
 part 'organizer.dart';
@@ -67,6 +69,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   Map<String, CopyReview> copies = {};
   CopyReport? copyReport;
+  String incomingStatus = '';
   int scanNumber = 0;
   bool scanFailed = false;
   @override
@@ -183,6 +186,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     }
   }
 
+  void warnIncoming(String text) => setState(() => incomingStatus = text);
   void warn(String text) => setState(() => notice = text);
   Future<void> changeView(Future<void> Function() task) =>
       run(task, refreshLinks: false);
@@ -197,6 +201,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       if (refreshLinks) {
         scanNumber++;
         copyReport = null;
+        incomingStatus = '';
         scanFailed = false;
       }
       busy = true;
@@ -271,6 +276,8 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     final scan = ++scanNumber;
     bool current() => scan == scanNumber && active(generation);
     try {
+      await scanIncoming(link, current);
+      if (!current()) return;
       final report = await link.scan(active: current);
       if (!current() || report == null) return;
       setState(() {
@@ -734,6 +741,21 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         if (scanFailed)
           menuRow('Cek ulang salinan', LucideIcons.refresh_cw, reload),
         menuRow('Rekening dan akses', LucideIcons.wallet, () => pick(access)),
+        if (bridge != null) ...[
+          menuRow(
+            'Salin otomatis',
+            LucideIcons.arrow_down_left,
+            () => pick(incomingSettings),
+          ),
+          if (incomingStatus.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 31, bottom: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: txt(incomingStatus, 13, muted),
+              ),
+            ),
+        ],
         if (bridge != null && sources.isNotEmpty)
           menuRow(
             'Kirim dari buku lokal',

@@ -130,6 +130,12 @@ Di **Rencana, aset dan pengaturan**, [menu tambahan](lib/organizer.dart) meminta
 - Buat aturan kategori menurut kata di catatan pengeluaran. Pratinjau menampilkan hingga lima contoh. Buka kembali aturan untuk mengaktifkan atau menonaktifkannya. Aturan hanya berlaku pada [transaksi yang memenuhi syarat](../../packages/backend/src/services/transaction-automations/eligibility.ts). Entri manual dikecualikan. LAJUR tidak menerapkan aturan ke riwayat.
 - **Periksa mutasi** menampilkan kandidat transfer dengan selisih nominal, transaksi tertunda, riwayat rekonsiliasi dan kelompok impor dari API server. Daftar dibatasi 30 hasil per tampilan. Tidak ada penggabungan otomatis atau perubahan saldo.
 
+### Salin otomatis dari server
+
+Pada varian Buku server, buka **Salin otomatis**. Pilih pasangan rekening dan periksa saldo lokal sebelum memberi izin. Pengaturan ini mati secara default, termasuk setelah migrasi SQLCipher v5 ke v6. Batasnya adalah waktu pencatatan di server setelah izin, termasuk transaksi baru bertanggal lampau. Saldo awal tidak disalin.
+
+Izin mencakup transaksi pribadi biasa dengan kategori server yang dipetakan pada saat persetujuan. Buku memperbarui saldo lokal saat membuka atau memuat ulang halaman server yang terlihat, termasuk saat kembali dari privasi. Status tertunda perlu diperiksa kembali. Perangkat tidak otomatis mengunggah, mengganti atau menghapus catatan. Matikan per rekening lewat menu yang sama atau **Matikan salinan otomatis** di pengaturan perangkat saat luring. [Bukti dan batas](../../docs/review-flutter-indonesia/masuk/README.md).
+
 ### Salin transaksi setelah diperiksa
 
 1. Buka **Kirim dari buku lokal**, pilih transaksi dan petakan rekening server secara eksplisit. Untuk transfer pilih dua rekening berbeda. Periksa tanggal, kategori dan saldo lalu tekan **Kirim transaksi**. Saldo awal tidak dikirim. UUID percobaan disimpan di SQLite, antrean menunggu bukti sebelum transaksi keluar dari daftar.

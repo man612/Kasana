@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -7,13 +8,14 @@ import '../book.dart';
 
 part 'planning_store.dart';
 part 'investment_store.dart';
+part 'incoming_store.dart';
 
 /// One local book per sandbox. Session credentials stay in secure storage.
 class Ledger extends GeneratedDatabase {
   Ledger(super.executor);
   Ledger.open(File file) : super(NativeDatabase.createInBackground(file));
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
   Future<void> _corrections() async {
     // Old copies have no verified remote account. Never infer it from a name.
     await customStatement('ALTER TABLE links ADD COLUMN source TEXT');
@@ -50,9 +52,10 @@ class Ledger extends GeneratedDatabase {
       await _corrections();
       await _planningTables();
       await _investments();
+      await _incoming();
     },
     onUpgrade: (_, from, to) async {
-      if (from < 1 || from > 4 || to != 5) {
+      if (from < 1 || from > 5 || to != 6) {
         throw StateError('Versi buku belum didukung');
       }
       if (from == 1) {
@@ -62,7 +65,8 @@ class Ledger extends GeneratedDatabase {
       }
       if (from < 3) await _corrections();
       if (from < 4) await _planningTables();
-      await _investments();
+      if (from < 5) await _investments();
+      await _incoming();
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys=ON'),
   );
@@ -90,7 +94,7 @@ class Ledger extends GeneratedDatabase {
   // on the first approved copy. No account names or list offsets are remote IDs.
   Future<void> _checkScope(String scope) async {
     if (await customSelect(
-          'SELECT 1 FROM links WHERE scope != ? LIMIT 1',
+          'SELECT 1 FROM (SELECT scope FROM links UNION ALL SELECT scope FROM incoming) WHERE scope != ? LIMIT 1',
           variables: [Variable.withString(scope)],
         ).getSingleOrNull() !=
         null) {

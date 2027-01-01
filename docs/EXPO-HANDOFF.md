@@ -1,6 +1,15 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · ketahanan jadwal tagihan
+## Flutter · izin salin transaksi masuk
+
+Lanjutan [b16b58fd9](https://github.com/man612/Kasana/commit/b16b58fd95a8dde2cb49bfb5f2b01694619d2217) di `product/flutter-indonesia`. [Bukti dan batas](review-flutter-indonesia/masuk/README.md) · [Matriks](FLUTTER-PARITAS.md)
+
+- Buku server → **Salin otomatis**. Perangkat menyimpan izin eksplisit per pasangan rekening, kategori, asal, pengguna dan buku. Salinan masuk berlaku untuk transaksi pribadi IDR yang dibuat setelah persetujuan, termasuk catatan bertanggal lampau. Matikan semua izin dari pengaturan lokal tanpa jaringan. Jangan menguji dengan buku harian atau kredensial asli.
+- Gunakan [API](../packages/backend/src/services/transactions/incoming.ts) dan [Flutter](../apps/flutter/lib/data/incoming.dart) dari revisi yang sama. SQLCipher v6 menambah tabel izin kosong, tanpa migrasi PostgreSQL. Pemuatan ulang membaca ulang ID sejak izin. Salinan tertaut, bukti kirim belum selesai, catatan yang berpotensi ganda dan data khusus punya penanganan terpisah. Putus di halaman kedua atau kehilangan izin membatalkan penulisan yang belum selesai untuk rekening itu.
+- Analisis Flutter dan TypeScript bersih, 83 tes host dan 7 tes API terisolasi lulus. Inventaris 96 rute dan 11 widget cocok secara statis. APK profile ARM64 lokal dan loopback dicatat bersama bukti layar Flutter host, tanpa zoom. Belum ada uji perangkat, TalkBack atau HTTPS Android.
+- Lanjutkan tinjauan khusus per entri yang ditahan, konflik metadata dan sinkronisasi keluar atas izin. Uji skalabilitas pembacaan ulang serta durasi transaksi lokal pada buku besar. Tagihan masih perlu pembalikan periode dan penautan pembayaran lama. Pertahankan perlindungan dari perubahan tanpa izin.
+
+## Arsip · Flutter, ketahanan jadwal tagihan
 
 Lanjutan [9d264ecd1](https://github.com/man612/Kasana/commit/9d264ecd1201e4d273a8577659b0acebf236c241) di `product/flutter-indonesia`. [Bukti dan cara uji](review-flutter-indonesia/jadwal/README.md) · [Matriks](FLUTTER-PARITAS.md)
 

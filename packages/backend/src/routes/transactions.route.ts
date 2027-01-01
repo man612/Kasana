@@ -28,6 +28,7 @@ import getRefunds from '@controllers/transactions.controller/refunds/get-refunds
 import getRefundsForTransactionById from '@controllers/transactions.controller/refunds/get-refunds-for-transaction-by-id';
 import rematchInvoice from '@controllers/transactions.controller/rematch-invoice';
 import {
+  incoming,
   installments,
   receipt,
   reviewed,
@@ -76,6 +77,7 @@ router.post('/reviewed', checkBaseCurrencyLock, reviewed);
 router.post('/reviewed/transfer', checkBaseCurrencyLock, reviewedTransfer);
 router.get('/reviewed/receipt', receipt);
 router.get('/reviewed/installments', installments);
+router.get('/reviewed/incoming', incoming);
 router.post('/reviewed/settle', settle);
 router.get('/transfer-recommendations', getTransferRecommendations);
 router.post('/transfer-recommendations/bulk-scan', checkBaseCurrencyLock, bulkScanTransferRecommendations);

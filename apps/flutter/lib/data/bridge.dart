@@ -3,8 +3,11 @@ import 'package:uuid/uuid.dart';
 import '../book.dart';
 import '../controller.dart';
 import 'ledger.dart';
+import 'bills.dart';
 import 'reviewed.dart';
 import 'server_book.dart';
+
+part 'incoming.dart';
 
 const _payments = {
   'QRIS': 'qris',
@@ -150,8 +153,18 @@ class BookBridge {
     }
     final id = row['id'] as String;
     final fresh = await _verified(row, id);
+    await local.receive(
+      scope,
+      id,
+      _newLine(fresh, bank, category),
+      before,
+      fresh['accountId'],
+    );
+  }
+
+  Line _newLine(Json fresh, int bank, int category) {
     final note = (fresh['note'] as String?)?.trim() ?? '';
-    final line = Line(
+    return Line(
       note.isEmpty ? categories[category] : note,
       rupiah(fresh['amount']) * (category == 3 ? 1 : -1),
       category,
@@ -163,7 +176,6 @@ class BookBridge {
               ?.key ??
           'Lainnya',
     );
-    await local.receive(scope, id, line, before, fresh['accountId']);
   }
 
   Future<Map<String, Json>> _batch(List<String> ids) async {
