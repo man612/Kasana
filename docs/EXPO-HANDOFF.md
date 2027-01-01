@@ -1,5 +1,11 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · peristiwa pinjaman
+
+Lanjutan dari [ac03d2c43](https://github.com/man612/Kasana/commit/ac03d2c43e45c2bb3643872e0b12b69a5efa0fab). Di Pinjaman, buka **Peristiwa pinjaman** untuk riwayat perubahan, pelunasan dan catatan. Simpan catatan setelah meninjau pinjaman dan teks. Catatan memakai bukti antrean dan penguncian yang sama dengan catatan dari web. Saldo tidak berubah.
+
+[Uji API](../apps/flutter/tool/loans_test.dart) membuktikan dua catatan dari dua sesi, satu pengulangan UUID, akses pengguna lain ditolak dan bukti pulih setelah buka ulang. Saldo kas Rp99.000 dan sisa pinjaman Rp0 tetap sama. Enam uji host pinjaman lulus termasuk 320 dan 393 dp. Sisa biaya lain pada cicilan lama, kontrol jadwal, audit paritas dan uji perangkat ada di [matriks](FLUTTER-PARITAS.md).
+
 ## Flutter · konflik pengiriman dan cicilan impor
 
 Lanjutan dari [d73a6491a](https://github.com/man612/Kasana/commit/d73a6491a9f629f38b975dbdd08ba2db63f3be8a) di `product/flutter-indonesia`. Codex Goals aktif. [CI checkpoint lulus](https://github.com/man612/Kasana/actions/runs/53214785450).

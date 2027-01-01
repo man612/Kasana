@@ -28,6 +28,21 @@ extension LoanBook on ServerBook {
     return loan;
   }
 
+  Json loanNote(Json loan, String note) {
+    final text = note.trim();
+    if (text.isEmpty || text.length > 2000) throw const Refusal(422);
+    if (!ownsLoan(loan) ||
+        account(loan['id'])['currentBalance'] != loan['currentBalance'] ||
+        account(loan['id'])['name'] != loan['name']) {
+      throw const Refusal(409);
+    }
+    return draft(
+      'loanNote',
+      loan['id'],
+      payload: {'name': loan['name'], 'text': text},
+    );
+  }
+
   Future<List<Json>> loanHistory(Json loan) async {
     if (!ownsLoan(loan)) throw const Refusal(403);
     final scope = session.owner.scope;

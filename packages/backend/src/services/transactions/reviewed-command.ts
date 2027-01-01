@@ -58,6 +58,7 @@ export type BookCommand = Reviewed &
     | PrincipalCommand
     | { operation: 'voidInstallment' | 'restoreInstallment'; payload: { original: string } }
     | { operation: 'loanPlan'; payload: { before: number | null; after: number | null } }
+    | { operation: 'loanNote'; payload: { name: string; text: string } }
     | { operation: 'configure'; payload: { before: Settings; after: Settings } }
     | { operation: 'tags'; payload: { tag: string; name: string; add: boolean; prior: string[][] } }
     | { operation: 'edit'; payload: { note: string; amount?: number; secondAmount?: number } }
@@ -415,6 +416,18 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       const actual = saved.filter((link) => link.transactionId === id);
       if (!next || next.size !== actual.length || actual.some((link) => !next.has(link.tagId))) throw conflict();
     });
+  } else if (input.operation === 'loanNote') {
+    const { name, text } = input.payload;
+    if (
+      !accountId ||
+      ids.length !== 1 ||
+      keys.length ||
+      accounts[0]?.accountCategory !== ACCOUNT_CATEGORIES.loan ||
+      accounts[0].name !== name
+    )
+      throw conflict();
+    await updateLoan({ accountId, userId: actor, appendNote: text });
+    result = [accountId];
   } else if (input.operation === 'loanPlan') {
     const { before, after } = input.payload;
     if (

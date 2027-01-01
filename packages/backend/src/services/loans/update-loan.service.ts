@@ -27,18 +27,12 @@ interface UpdateLoanParams extends UpdateLoanBody {
 const updateLoanImpl = async (params: UpdateLoanParams) => {
   const { userId, accountId, name, currentBalance, currentBalanceAsOf, appendNote, ...detailFields } = params;
 
-  if (currentBalance !== undefined) {
-    // A re-anchor must see the payment set protected by the same account lock as
-    // payment writes. Check ownership first and read fresh detail/balance after waiting.
-    await findOrThrowNotFound({
-      query: LoanDetails.findOne({ where: { accountId, userId }, attributes: ['id'] }),
-      message: t({ key: 'loans.loanNotFound' }),
-    });
-    await findOrThrowNotFound({
-      query: lockLoanAccountRow({ loanAccountId: accountId, userId }),
-      message: t({ key: 'loans.loanNotFound' }),
-    });
-  }
+  // Payment writes can append payoff events. Use their account lock before
+  // reading the timeline or calculating a new balance anchor.
+  await findOrThrowNotFound({
+    query: lockLoanAccountRow({ loanAccountId: accountId, userId }),
+    message: t({ key: 'loans.loanNotFound' }),
+  });
 
   const loan = await findOrThrowNotFound({
     query: LoanDetails.findOne({

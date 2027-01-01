@@ -399,7 +399,7 @@ class ReviewedQueue {
                     ids.asMap().entries.any(
                       (e) => body['rows'][e.key]['id'] != e.value,
                     ))) ||
-            (expected == 'loanPlan' &&
+            (const {'loanPlan', 'loanNote'}.contains(expected) &&
                 (ids.length != 1 || ids.single != source)) ||
             (const {
                   'edit',

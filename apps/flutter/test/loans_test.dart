@@ -19,6 +19,7 @@ class _LoanSession extends ServerSession {
   int remaining = 100000, cash = 200000;
   int? plan;
   bool reversed = false;
+  final events = <Json>[];
   Json get payment => {
     'loanId': 'debt',
     'source': 'bank',
@@ -55,6 +56,7 @@ class _LoanSession extends ServerSession {
       'balanceAnchorDate': '2027-01-01',
       'originalPrincipal': 100000,
       'plannedPayment': plan,
+      'events': events,
     },
     'projection': {
       'isPaidOff': remaining == 0,
@@ -134,6 +136,16 @@ class _LoanSession extends ServerSession {
         }
         if (cmd['operation'] == 'loanPlan') {
           plan = payload['after'];
+        } else if (cmd['operation'] == 'loanNote') {
+          expect(cmd['accounts'], [
+            {'id': 'debt', 'balance': -remaining},
+          ]);
+          expect(payload['name'], 'Motor');
+          events.add({
+            'type': 'note',
+            'at': '2027-01-02T20:00:00Z',
+            'text': payload['text'],
+          });
         } else {
           expect(cmd['operation'], 'installment');
           expect(cmd['accounts'], [
@@ -529,6 +541,19 @@ void main() {
         await choose('Pulihkan');
         expect(api.remaining, 0);
         expect(api.cash, 98000);
+        await details();
+        await choose('Peristiwa pinjaman');
+        expect(find.text('Belum ada peristiwa.'), findsOneWidget);
+        await choose('Tambah catatan');
+        await enter('note', 'Bukti diterima');
+        await choose('Periksa');
+        expect(api.events, isEmpty);
+        await choose('Simpan');
+        expect(api.events, hasLength(1));
+        expect(api.cash, 98000);
+        await details();
+        await choose('Peristiwa pinjaman');
+        expect(find.text('Bukti diterima'), findsOneWidget);
         expect(t.takeException(), isNull);
       },
     );

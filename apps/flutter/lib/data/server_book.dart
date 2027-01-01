@@ -155,7 +155,10 @@ class ServerBook {
                 a['accountCategory'] == 'loan',
           )
         : usable.any((a) => a['id'] == id);
-    if (!accepts(source, loan: operation == 'loanPlan') ||
+    if (!accepts(
+          source,
+          loan: const {'loanPlan', 'loanNote'}.contains(operation),
+        ) ||
         (loanPair && second == null) ||
         (second != null &&
             (source == second || !accepts(second, loan: loanPair))) ||

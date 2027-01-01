@@ -2,8 +2,9 @@ part of 'server.dart';
 
 extension _Loans on _ServerPageState {
   Future<void> showLoan(String id) async {
+    final generation = _generation;
     final loan = await book.loanDetail(id);
-    if (!mounted || hidden) return;
+    if (!mounted || !active(generation)) return;
     final details = loan['loanDetails'] as Json;
     final projection = loan['projection'] as Json;
     final left = -rupiah(loan['currentBalance']);
@@ -63,6 +64,10 @@ extension _Loans on _ServerPageState {
           onPressed: () => Navigator.pop(c, 'history'),
           child: const Text('Riwayat sisa pokok'),
         ),
+        TextButton(
+          onPressed: () => Navigator.pop(c, 'events'),
+          child: const Text('Peristiwa pinjaman'),
+        ),
         info('Sejak', dateLabel(DateTime.parse(details['startDate']))),
         if (details['termMonths'] != null)
           info('Tenor', "${details['termMonths']} bulan"),
@@ -118,12 +123,13 @@ extension _Loans on _ServerPageState {
           ),
       ],
     );
-    if (action == null || !mounted || hidden) return;
+    if (action == null || !mounted || !active(generation)) return;
     if (action == 'mixed') return choosePrincipal(loan, mixed: true);
     if (action == 'link') return choosePrincipal(loan);
     if (action == 'manage') return manageInstallments(loan);
     if (action == 'pay') return recordInstallment(loan);
     if (action == 'plan') return setLoanPlan(loan);
+    if (action == 'events') return showLoanEvents(loan, generation);
     final history = await book.loanHistory(loan);
     if (!mounted || hidden) return;
     await sheet<void>(
@@ -145,6 +151,69 @@ extension _Loans on _ServerPageState {
           ),
       ],
     );
+  }
+
+  Future<void> showLoanEvents(Json loan, int generation) async {
+    final events = rowsOf(loan['loanDetails']['events'] ?? []);
+    String value(Object? n, String Function(num) format) =>
+        n is num ? format(n) : 'Belum diatur';
+    String money(num n) => rp(rupiah(n));
+    String rate(num n) => '${'$n'.replaceAll('.', ',')}%';
+    String months(num n) => '$n bulan';
+    final add = await sheet<bool>(
+      context,
+      'Peristiwa pinjaman',
+      (c) => [
+        txt(loan['name'], 16, white, 650),
+        gap(8),
+        if (pending.isEmpty)
+          LajurAction('Tambah catatan', () => Navigator.pop(c, true)),
+        gap(8),
+        if (events.isEmpty) txt('Belum ada peristiwa.', 14, muted),
+        for (final event in events.reversed) ...[
+          switch (event['type']) {
+            'note' => txt(event['text'], 15),
+            'paid_off' => txt('Lunas', 15, mint),
+            'planned_payment_change' => info(
+              'Rencana bulanan',
+              '${value(event['from'], money)} → ${value(event['to'], money)}',
+            ),
+            'balance_correction' => info(
+              'Koreksi sisa pokok',
+              '${value(event['from'], money)} → ${value(event['to'], money)}',
+            ),
+            'rate_change' => info(
+              'Bunga per tahun',
+              '${value(event['from'], rate)} → ${value(event['to'], rate)}',
+            ),
+            'term_change' => info(
+              'Tenor',
+              '${value(event['from'], months)} → ${value(event['to'], months)}',
+            ),
+            _ => txt('Peristiwa pinjaman lain', 15),
+          },
+          if (DateTime.tryParse('${event['at']}') case final time?)
+            txt(dateLabel(localTime(time, book.zone)), 13, muted),
+          gap(14),
+        ],
+      ],
+    );
+    if (add != true || !mounted || !active(generation)) return;
+    final form = await _form(context, 'Tambah catatan pinjaman', {
+      'note': _Field(
+        'Catatan',
+        multiline: true,
+        validate: (note) =>
+            note.length > 2000 ? 'Maksimal 2.000 karakter' : null,
+      ),
+    });
+    if (form == null || !mounted || !active(generation)) return;
+    final note = form['note']!;
+    await submit(book.loanNote(loan, note), 'Simpan catatan pinjaman', [
+      info('Pinjaman', loan['name']),
+      txt(note, 15),
+      txt('Saldo tidak berubah.', 13, muted),
+    ]);
   }
 
   Future<void> choosePrincipal(Json loan, {bool mixed = false}) async {

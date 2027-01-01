@@ -2,6 +2,7 @@ import { ACCOUNT_CATEGORIES, PAYMENT_TYPES, SUBSCRIPTION_FREQUENCIES } from '@bt
 import { dateBound } from '@common/lib/zod/custom-types';
 import { createController } from '@controllers/helpers/controller-factory';
 import { ValidationError } from '@js/errors';
+import { loanNoteEventSchema } from '@services/loans/zod-schemas';
 import { createKeyedTransfer, settleTransfer } from '@services/transactions/create-keyed-transfer';
 import { listIncoming } from '@services/transactions/incoming';
 import { readBookReceipt, runBookCommand, settleBookCommand } from '@services/transactions/reviewed-command';
@@ -138,6 +139,13 @@ const commandSchema = z.discriminatedUnion('operation', [
     ...review,
     operation: z.literal('loanPlan'),
     payload: z.strictObject({ before: rupiah.nonnegative().nullable(), after: rupiah.positive().nullable() }),
+  }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('loanNote'),
+    accounts: review.accounts.length(1),
+    rows: review.rows.length(0),
+    payload: z.strictObject({ name: z.string().min(1).max(255), ...loanNoteEventSchema.shape }),
   }),
   z.strictObject({
     ...review,

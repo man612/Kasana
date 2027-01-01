@@ -26,11 +26,8 @@ void main() {
 
     const uuid = Uuid();
     var api = connect();
-    await api.login(
-      '${uuid.v4()}@example.test',
-      uuid.v4(),
-      name: 'Uji cicilan',
-    );
+    final email = '${uuid.v4()}@example.test', password = uuid.v4();
+    await api.login(email, password, name: 'Uji cicilan');
     final source =
         (await api.exchange(
               '/accounts',
@@ -302,7 +299,51 @@ void main() {
     expect(await book.submit(back), ['restoreInstallment']);
     book = await ServerBook.load(api);
     expect(book.account(source)['currentBalance'], 99000);
-    expect((await book.loanDetail(id))['currentBalance'], 0);
+    final paidLoan = await book.loanDetail(id);
+    expect(paidLoan['currentBalance'], 0);
+
+    final second = connect(Memory());
+    await second.login(email, password);
+    final note = book.loanNote(paidLoan, ' Bukti pelunasan diterima ');
+    final secondNote = book.loanNote(paidLoan, ' Hubungi pemberi pinjaman ');
+    await expectLater(
+      other.exchange(
+        '/transactions/reviewed',
+        body: note['body'],
+        key: note['key'],
+      ),
+      missing,
+    );
+    await api.queue.enqueue(note);
+    final receipts = await Future.wait([
+      post(note),
+      second.exchange(
+        '/transactions/reviewed',
+        body: note['body'],
+        key: note['key'],
+      ),
+      second.exchange(
+        '/transactions/reviewed',
+        body: secondNote['body'],
+        key: secondNote['key'],
+      ),
+    ]);
+    expect(receipts[0], receipts[1]);
+    api.close();
+    api = connect();
+    expect(await api.restore(), isTrue);
+    expect(await api.queue.checkReceipts(api.exchange), ['loanNote']);
+    expect(await api.queue.pending(), isEmpty);
+    book = await ServerBook.load(api);
+    final withNotes = await book.loanDetail(id);
+    expect(withNotes['currentBalance'], 0);
+    expect(book.account(source)['currentBalance'], 99000);
+    final events = rowsOf(withNotes['loanDetails']['events']);
+    expect(events.any((event) => event['type'] == 'paid_off'), isTrue);
+    expect(
+      events.where((e) => e['type'] == 'note').map((e) => e['text']),
+      unorderedEquals(['Bukti pelunasan diterima', 'Hubungi pemberi pinjaman']),
+    );
     expect(
       await book.submit(
         book.changeInstallment(
