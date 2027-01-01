@@ -1,5 +1,13 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · konflik pengiriman dan cicilan impor
+
+Lanjutan dari [d73a6491a](https://github.com/man612/Kasana/commit/d73a6491a9f629f38b975dbdd08ba2db63f3be8a) di `product/flutter-indonesia`. Codex Goals aktif. [CI checkpoint lulus](https://github.com/man612/Kasana/actions/runs/53214785450).
+
+- [Pengiriman](../apps/flutter/tool/simultaneous_test.dart) di tiga zona menolak penyesuaian saldo dan belanja penulis lain meskipun saldo akhir tetap Rp88.000. Keduanya tidak masuk daftar pribadi. Mengaku sudah menautkan ID tetap ditolak, tanpa bukti pencatatan atau mutasi tambahan.
+- [Cicilan impor](../apps/flutter/tool/principal_test.dart) menolak pemisahan yang ditinjau sebelum suntingan sesi lain. Pemisahan dan pelepasan mempertahankan kas Rp98.000. Impor ulang referensi asli ditolak. Enam kasus pengiriman, satu kasus pokok dan satu regresi cicilan lulus lewat API lokal sintetis. Dua uji pemulihan akun lulus dengan email nonaktif atau simulasi lokal.
+- Lanjutkan peristiwa pinjaman, kontrol jadwal, audit paritas dan validasi perangkat. Biaya Rp0. Moto G45, HTTPS perangkat, pemeriksaan browser fisik dan iOS masih terbuka.
+
 ## Jeda atas permintaan Yasman · mandat untuk AI akun berikutnya
 
 **Sesi ini berhenti setelah push. LAJUR Flutter belum tuntas.** Saat Yasman meminta lanjut di akun berikutnya, aktifkan Codex Goals di thread baru untuk menuntaskan migrasi sesuai matriks dan memverifikasi hasil. Gunakan HEAD terbaru `man612/Kasana` cabang `product/flutter-indonesia`. Jangan kembali ke SHA lama. Verifikasi dengan `git ls-remote origin refs/heads/product/flutter-indonesia` dan bandingkan dengan `git rev-parse HEAD`. Commit yang memuat bagian ini adalah titik serah terima setelah [f8e612128](https://github.com/man612/Kasana/commit/f8e61212834c56487f0bc91194ce9b9300fee6ea).

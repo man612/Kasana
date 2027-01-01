@@ -206,46 +206,133 @@ void main() {
             move['body']['payload']['time'] = day.toIso8601String();
             await latest.submit(move);
           }
-          final after = await ServerBook.load(phone);
-          expect(after.account(a)['currentBalance'], 88000);
-          final leg = (await after.journal(bank: a)).singleWhere(
-            (r) => r['transactionType'] == 'expense' && r['note'] == 'Pindah',
-          );
-          for (final claimed in [false, true]) {
-            final key = uuid.v4();
-            await expectLater(
-              api.exchange(
-                '/transactions/reviewed',
-                body: {
-                  ...body,
-                  'command': key,
-                  'accounts': [
-                    {'id': a, 'balance': 88000},
-                  ],
-                  'payload': {
-                    ...body['payload'] as Json,
-                    'time': day.toIso8601String(),
-                  },
-                  'approval': {
-                    ...approval,
-                    'comparison': {
-                      ...comparison,
-                      'linked': [
-                        if (claimed)
-                          {'id': leg['id'], 'version': leg['reviewVersion']},
-                      ],
+          Future<void> rejectsMovement(DateTime when, String note) async {
+            final before = await ServerBook.load(phone);
+            expect(before.account(a)['currentBalance'], 88000);
+            final journal = await before.journal(bank: a);
+            final movement = journal.singleWhere(
+              (r) => r['transactionType'] == 'expense' && r['note'] == note,
+            );
+            final feed = await api.exchange(
+              Uri(
+                path: '/transactions/reviewed/incoming',
+                queryParameters: {'accountId': a, 'since': rule.since},
+              ).toString(),
+            );
+            expect(
+              rowsOf(feed['items']).map((r) => r['id']),
+              isNot(contains(movement['id'])),
+            );
+            for (final claimed in [false, true]) {
+              final key = uuid.v4();
+              await expectLater(
+                api.exchange(
+                  '/transactions/reviewed',
+                  body: {
+                    ...body,
+                    'command': key,
+                    'accounts': [
+                      {'id': a, 'balance': 88000},
+                    ],
+                    'payload': {
+                      ...body['payload'] as Json,
+                      'time': when.toIso8601String(),
+                    },
+                    'approval': {
+                      ...approval,
+                      'comparison': {
+                        ...comparison,
+                        'linked': [
+                          if (claimed)
+                            {
+                              'id': movement['id'],
+                              'version': movement['reviewVersion'],
+                            },
+                        ],
+                      },
                     },
                   },
-                },
-                key: key,
-              ),
-              stale,
-            );
+                  key: key,
+                ),
+                stale,
+              );
+              await expectLater(
+                api.exchange('/transactions/reviewed/receipt', key: key),
+                throwsA(isA<Refusal>().having((e) => e.status, 'receipt', 404)),
+              );
+            }
+            final after = await ServerBook.load(api);
+            expect(after.account(a)['currentBalance'], 88000);
+            expect(await after.journal(bank: a), unorderedEquals(journal));
           }
-          expect(
-            (await ServerBook.load(api)).account(a)['currentBalance'],
-            88000,
+
+          await rejectsMovement(day, 'Pindah');
+
+          final adjustmentDay = day.add(const Duration(days: 1));
+          for (final (balance, note) in [
+            (76000, 'Kurangi saldo'),
+            (88000, 'Kembalikan saldo'),
+          ]) {
+            final adjusted = await phone.exchange(
+              '/accounts/$a/balance-adjustment',
+              body: {
+                'targetBalance': balance,
+                'note': note,
+                'time': adjustmentDay.toIso8601String(),
+              },
+            );
+            expect(adjusted['newBalance'], balance);
+            expect(adjusted['transaction']['isBalanceAdjustment'], true);
+          }
+          await rejectsMovement(adjustmentDay, 'Kurangi saldo');
+
+          final writer = session(Memory());
+          final writerEmail = '${uuid.v4()}@example.test';
+          await writer.login(writerEmail, uuid.v4(), name: 'Penulis lain');
+          final invite = await api.exchange(
+            '/share/invitations',
+            body: {
+              'resourceId': a,
+              'resourceType': 'account',
+              'permission': 'write',
+              'policy': {'transactionsWriteScope': 'own'},
+              'inviteeEmail': writerEmail,
+            },
           );
+          expect(invite['emailOutcome'], 'skipped');
+          final invitation = rowsOf(
+            await writer.request('/share/invitations/received'),
+          ).single;
+          await writer.request(
+            '/share/invitations/${invitation['token']}/accept',
+            body: {},
+          );
+          final writerDay = adjustmentDay.add(const Duration(days: 1));
+          for (final (type, note, category) in [
+            ('expense', 'Belanja bersama', 0),
+            ('income', 'Setoran bersama', 3),
+          ]) {
+            final row = rowsOf(
+              await writer.request(
+                '/transactions',
+                body: {
+                  'accountId': a,
+                  'amount': 12000,
+                  'categoryId': sync.incomingCategories.keys.firstWhere(
+                    (id) => sync.incomingCategories[id] == category,
+                  ),
+                  'note': note,
+                  'paymentType': 'qris',
+                  'transactionType': type,
+                  'transferNature': 'not_transfer',
+                  'time': writerDay.toIso8601String(),
+                },
+              ),
+            ).single;
+            expect(row['userId'], writer.owner.actor);
+          }
+          await rejectsMovement(writerDay, 'Belanja bersama');
+          expect(local.current.total, 88000);
           await sync.db.close();
           return;
         }

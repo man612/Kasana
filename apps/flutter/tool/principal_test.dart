@@ -1,6 +1,7 @@
 // Run against the isolated localhost API from scripts/mobile-dev.sh.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lajur/book.dart' show timeLabel;
 import 'package:lajur/data/loans.dart';
 import 'package:lajur/data/reviewed.dart';
 import 'package:lajur/data/server_book.dart';
@@ -12,7 +13,8 @@ import 'server_test.dart' show Loopback;
 
 void main() {
   test(
-    'Tautkan pokok lama satu kali dan lepaskan tanpa mengubah kas',
+    // Keep the same loan and source so both kinds of payment share the ledger.
+    'Tautkan pokok lama dan pisahkan bunga dari impor tanpa mengubah kas',
     () async {
       final vault = Memory();
       ServerSession connect([Memory? storage]) {
@@ -161,18 +163,17 @@ void main() {
       expect(finalBook.account(id)['currentBalance'], -80000);
       final finalLoan = await finalBook.loanDetail(id);
       expect((await finalBook.installments(finalLoan))['items'], hasLength(1));
-      // A final payment may exceed the outstanding principal by its interest.
+      // An imported final payment may exceed the principal by its interest.
       final category = finalBook.categories.first['id'] as String;
+      final importedAt = finalBook.now;
+      final importLines = finalBook.statement(
+        'CICILAN-1;${dayOf(importedAt)} ${timeLabel(importedAt)};-81000;Cicilan akhir',
+      );
       await finalBook.submit(
-        finalBook.entry(
-          source: source,
-          delta: -81000,
-          note: 'Cicilan akhir',
-          category: category,
-        ),
+        finalBook.draft('import', source, payload: importLines),
       );
       book = await ServerBook.load(reopened);
-      final combined = (await book.journal()).singleWhere(
+      var combined = (await book.journal()).singleWhere(
         (t) => t['note'] == 'Cicilan akhir',
       );
       expect(book.principalCandidate(finalLoan, combined), isFalse);
@@ -184,6 +185,25 @@ void main() {
         interest: 1000,
         category: category,
       );
+      final beforeEdit = split();
+      final editing = await ServerBook.load(second);
+      await editing.submit(
+        editing.draft(
+          'edit',
+          source,
+          row: combined,
+          payload: {'amount': 81000, 'note': 'Cicilan akhir dari mutasi'},
+        ),
+      );
+      expect(await send(reopened, beforeEdit), 409);
+      book = await ServerBook.load(reopened);
+      expect(book.account(source)['currentBalance'], 98000);
+      expect(book.account(id)['currentBalance'], -80000);
+      expect((await book.installments(finalLoan))['items'], hasLength(1));
+      combined = (await book.journal()).singleWhere(
+        (r) => r['id'] == combined['id'],
+      );
+      expect(combined['note'], 'Cicilan akhir dari mutasi');
       final bad = split();
       bad['body']['payload']['interest'] = 999;
       expect(await send(second, bad), 409);
@@ -221,6 +241,14 @@ void main() {
       book = await ServerBook.load(reopened);
       expect(book.account(source)['currentBalance'], 98000);
       expect(book.account(id)['currentBalance'], -80000);
+      expect(
+        await send(second, book.draft('import', source, payload: importLines)),
+        409,
+      );
+      expect(
+        (await ServerBook.load(second)).account(source)['currentBalance'],
+        98000,
+      );
       final separate = (await book.journal()).where(
         (r) => [feeId, combined['id']].contains(r['id']),
       );
