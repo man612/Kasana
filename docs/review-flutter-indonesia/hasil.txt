@@ -1,0 +1,24 @@
+Flutter 3.50.4 · Dart 3.14.4 · 7213f722e · data sintetis
+flutter analyze --no-pub · No issues found!
+flutter test --no-pub -r expanded
+PROBE 320.0 | privacy y=28.0 | add end=536.0 | amount=Rect.fromLTRB(72.1, 113.0, 275.0, 161.0) | review end=242.0 | IME y=256.0
+PROBE 320.0 | privacy y=24.0 | add end=584.0 | amount=Rect.fromLTRB(72.1, 205.0, 275.0, 253.0) | review end=346.0 | IME y=360.0
+PROBE 393.0 | privacy y=66.0 | add end=810.0 | amount=Rect.fromLTRB(72.1, 256.0, 348.0, 304.0) | review end=513.0 | IME y=527.0
+PROBE 360.0 | privacy y=43.0 | add end=768.0 | amount=Rect.fromLTRB(72.1, 233.0, 315.0, 281.0) | review end=466.0 | IME y=480.0
+00:34 +18: All tests passed!
+Android debug dan profile ARM64 berhasil dibangun dan lolos apksigner verify.
+flutter build apk --profile --split-per-abi --target-platform android-arm64 --no-pub
+id.lajur.lab.lajur · 0.1.0 · versionCode 2001 · API minimum 24 · debug key
+SHA256 profile af2fc3340cb5c8bf5d3f8160b8e4d1fe757ecfda0a6cc59ae4ce6b85a779d25f
+Android fisik, emulator, iOS dan server nyata belum diuji.
+
+Kontras sRGB token pada bidang opak
+#fafafa / #365ce1 · 5.33 : 1
+#fafafa / #1d1d1d · 16.15 : 1
+#bcbcbc / #2b2b2b · 7.46 : 1
+#101010 / #43dfae · 11.24 : 1
+#101010 / #fafafa · 18.23 : 1
+#7597ff / #1d1d1d · 6.12 : 1
+#ffc75d / #1d1d1d · 10.90 : 1
+#c0a2ff / #1d1d1d · 7.91 : 1
+#ff8075 / #1d1d1d · 6.90 : 1

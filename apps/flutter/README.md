@@ -37,4 +37,4 @@ Ikuti [arsitektur Flutter](https://docs.flutter.dev/app-architecture/guide) untu
 - Pengujian memakai penyimpanan memori dan transport simulasi. Login Better Auth, kredensial perangkat, sinkronisasi sesi dan pemulihan setelah kehilangan koneksi ke server nyata belum terintegrasi. Jangan menyambungkan antrean ke indeks rekening lokal. Hindari dua pengirim aktif selama migrasi. Pengujian penolakan harus diulang pada server terisolasi sebelum aktivasi.
 - lib/dashboard.dart mengatur susunan dompet, arus kas, ringkasan kategori dan tren, daftar terbaru serta anggaran. Batas per bulan disimpan di preferensi. Koreksi, rencana, pemisahan transaksi, impor, pinjaman, tagihan dan seluruh katalog widget Expo masih perlu dipindahkan.
 
-Jalankan `bash tool/evidence.sh /tmp/lajur-bukti-baru` untuk membuat ulang [bukti](../../docs/review-flutter/README.md) dari tes dengan data sintetis. Gunakan direktori baru.
+Jalankan `bash tool/evidence.sh /tmp/lajur-bukti-baru` untuk membuat ulang [bukti](../../docs/review-flutter-indonesia/README.md) dari tes dengan data sintetis. Gunakan direktori baru.

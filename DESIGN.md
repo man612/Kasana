@@ -1,5 +1,9 @@
 # LAJUR. · Keputusan desain Yasman
 
+## Draf Flutter · 1 Januari 2027
+
+Arah pengguna masih terbuka. Draf ini memakai Inter Variable, arang netral, biru dan putih untuk tindakan, tiga warna kategori serta mint dan koral untuk arus bersih. Pipit dipindahkan ke header di layar sempit. Bentuk 1:1 untuk dua ringkasan, pilihan bulan berbentuk kapsul, batas putih untuk batang bersih aktif dan arsiran untuk nominal terpilih. Kartu menggunakan gambar asli yang dipotong pada tampilan. Review [bukti Flutter](docs/review-flutter-indonesia/README.md) termasuk komposisi 320 dan 393, privasi dan cek batas. Halaman berikut tetap merekam keputusan desain terdahulu. Pemilik belum menyetujui gaya Flutter.
+
 - Android gelap. Hitam, grafit, Plus Jakarta Sans dan angka tabular. Aksen warna terbatas, cahaya dapat dimatikan. Pertahankan keterbacaan dan nominal asli. Jangan membuat rekening, kurva atau saldo contoh di UI.
 - **Navigasi mengikuti Kotlin** pada `29a65798c`, khususnya Dock.kt, WorkspaceSwipe.kt dan LajurTheme.kt. Dasbor, Akun, Jurnal, Analisis dari kiri ke kanan. Rel bawah, hanya label aktif, tombol + bulat 60 dp terpisah di kanan. Lebar maksimal 490 dp, tepi 12, bawah 8, jarak 8. Ketuk, usap halaman, seret kapsul lalu lepas, batal kembali, ketuk dua kali untuk ke atas. Kaca atau Air. Rencana adalah halaman turunan. Uji pada Moto sebelum menyatakan paritas.
 - **Susunan tambah transaksi** mengikuti EntrySheet.kt. Jenis, nominal, tanggal, pasangan rekening dengan kategori atau tujuan, saldo setelahnya, tukar rekening, pembayaran, catatan, penjadwalan, periksa dan simpan. Pertahankan pemeriksaan saldo dan idempotensi.
@@ -125,4 +129,4 @@ Yasman menolak draf `d8811a92c`. Ia masih melihat susunan lama dan huruf terlalu
 
 ## Eksperimen Flutter terisolasi · belum disetujui
 
-Yasman menilai komposisi sebelumnya monoton dan meminta riset pembuatan objek serta gerak untuk Flutter. Studi lokal [dompet dan arus kas](apps/flutter_studio/README.md) memisahkan saldo gabungan dari rekening aktif. Dompet dibuat di Blender dan berisi kartu asli yang bisa digeser. Bentuk, posisi dan arsiran menguatkan status di samping warna. Inter 12–14 sp untuk teks, 23–26 sp untuk saldo utama. Aplikasi produk Expo tetap di jalur terpisah. [Bukti widget](docs/review-flutter/README.md).
+Yasman menilai komposisi sebelumnya monoton dan meminta riset pembuatan objek serta gerak untuk Flutter. Studi lokal [dompet dan arus kas](apps/flutter_studio/README.md) memisahkan saldo gabungan dari rekening aktif. Dompet dibuat di Blender dan berisi kartu asli yang bisa digeser. Bentuk, posisi dan arsiran menguatkan status di samping warna. Inter 12–14 sp untuk teks, 23–26 sp untuk saldo utama. Aplikasi produk Expo tetap di jalur terpisah. [Bukti widget](docs/review-flutter-indonesia/README.md).
