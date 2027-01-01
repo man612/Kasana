@@ -2,7 +2,7 @@ import type { RecordId } from '@bt/shared/types';
 import { ValidationError } from '@js/errors';
 import { findTransactions } from '@models/transactions-query';
 import { fullTransactionIncludes } from '@models/transactions.model';
-import { serializeTransactions } from '@root/serializers/transactions.serializer';
+import { serializeTransaction, serializeTransactions } from '@root/serializers/transactions.serializer';
 import { Op } from 'sequelize';
 
 import { withTransaction } from '../common/with-transaction';
@@ -12,10 +12,11 @@ const MAX_IDS = 50;
 interface GetTransactionsByIdsParams {
   userId: number;
   ids: RecordId[];
+  reviewed?: boolean;
 }
 
 /** Returns the requested transactions on accounts the caller can currently access; other ids are omitted. */
-export const getTransactionsByIds = withTransaction(async ({ userId, ids }: GetTransactionsByIdsParams) => {
+export const getTransactionsByIds = withTransaction(async ({ userId, ids, reviewed }: GetTransactionsByIdsParams) => {
   if (ids.length > MAX_IDS) {
     throw new ValidationError({
       message: `Cannot fetch more than ${MAX_IDS} transactions at once`,
@@ -35,5 +36,14 @@ export const getTransactionsByIds = withTransaction(async ({ userId, ids }: GetT
     include: fullTransactionIncludes(),
   });
 
-  return serializeTransactions(transactions);
+  if (!reviewed) return serializeTransactions(transactions);
+
+  // Never compare another author's entries even if the caller has read access.
+  return transactions
+    .filter((tx) => tx.userId === userId)
+    .map((tx) => ({
+      ...serializeTransaction(tx, { groupViewerId: userId }),
+      reviewVersion: tx.reviewVersion,
+      excludeFromStats: tx.excludeFromStats,
+    }));
 });

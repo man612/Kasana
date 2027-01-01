@@ -22,18 +22,37 @@ extension _Exchange on _ServerPageState {
     final canApply = copy.status == CopyStatus.changed;
     final ok = await sheet<bool>(
       context,
-      'Salinan lokal',
+      canApply ? 'Periksa koreksi' : 'Salinan lokal',
       (c) => [
-        info('Rekening', link.book.banks[old.bank]),
-        info('Catatan lokal', old.title),
-        info('Nominal lokal', old.signed),
+        txt('${link.book.banks[old.bank]} · ${link.book.date(old)}', 13, muted),
+        gap(12),
+        group([
+          gap(8),
+          txt('Di perangkat', 13, muted),
+          gap(3),
+          txt(old.title, 15, white, 600),
+          figure(old.signed, 21),
+          if (canApply) ...[
+            gap(14),
+            txt('Di server', 13, corn, 610),
+            gap(3),
+            txt(copy.title, 15, white, 600),
+            figure(rp(copy.value), 21),
+          ],
+          gap(8),
+        ], color: raised),
         if (canApply) ...[
-          info('Catatan server', copy.title),
-          info('Nominal server', rp(copy.value)),
-          info('Saldo lokal awal', rp(copy.before)),
-          info('Saldo lokal akhir', rp(copy.after)),
+          gap(12),
+          if (old.value != copy.value) ...[
+            info('Saldo lokal awal', rp(copy.before)),
+            info('Saldo lokal akhir', rp(copy.after)),
+          ],
           txt(
-            'Hanya nominal dan catatan lokal yang diperbarui. Tanggal, metode dan kategori lokal tetap.',
+            old.value == copy.value
+                ? 'Hanya catatan lokal yang berubah.'
+                : old.title == copy.title
+                ? 'Hanya nominal lokal yang berubah.'
+                : 'Hanya nominal dan catatan lokal yang berubah.',
             13,
             muted,
           ),
@@ -47,7 +66,7 @@ extension _Exchange on _ServerPageState {
           ),
         if (history.isNotEmpty) ...[
           gap(16),
-          txt('Sebelum koreksi · 10 terakhir', 14, mint),
+          txt('Riwayat koreksi', 14, white, 620),
           for (final h in history)
             ListTile(
               contentPadding: EdgeInsets.zero,

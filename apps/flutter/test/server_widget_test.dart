@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lajur/book.dart';
 import 'package:lajur/controller.dart';
 import 'package:lajur/data/ledger.dart';
+import 'package:lajur/data/bridge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lajur/data/reviewed.dart';
 import 'package:lajur/data/session.dart';
@@ -25,6 +26,8 @@ class _Fixture implements HttpClientAdapter {
   int balance = 50000;
   int posts = 0;
   int lookups = 0;
+  int checks = 0;
+  List<Json>? Function(List<String>)? batch;
   bool offline = false;
   int payments = 0;
   bool trashed = false;
@@ -251,7 +254,13 @@ class _Fixture implements HttpClientAdapter {
       case '/transactions':
         if (options.path.contains('isPlanned=true')) {
           result = [
-            {...row, 'note': 'Bayar parkir', 'isPlanned': true},
+            {
+              ...row,
+              'id': 'parkir',
+              'note': 'Bayar parkir',
+              'amount': 2000,
+              'isPlanned': true,
+            },
             {
               ...row,
               'note': 'Rahasia',
@@ -268,6 +277,27 @@ class _Fixture implements HttpClientAdapter {
             if (rule != null) {...row, 'id': 'second', 'note': 'Air'},
             {...row, 'userId': 2, 'accountId': 'a2', 'note': 'Rahasia'},
           ],
+        ];
+      case '/transactions/by-ids':
+        expectSync(options.method, 'GET');
+        expectSync(options.headers['X-Lajur-Review'], '1');
+        checks++;
+        final ids = options.uri.queryParameters['ids']!.split(',');
+        if (batch != null) {
+          result = batch!(ids);
+          if (result == null) return ResponseBody.fromString('{}', 503);
+          break;
+        }
+        result = [
+          if (ids.contains('from-server')) row,
+          if (ids.contains('abc'))
+            {
+              ...row,
+              'id': 'abc',
+              'note': 'Kopi',
+              'amount': 2500,
+              'paymentType': 'qris',
+            },
         ];
       case '/transactions/from-server':
         result = row;
@@ -314,7 +344,115 @@ class _Fixture implements HttpClientAdapter {
   }
 }
 
+Future<void> capture(
+  WidgetTester t,
+  GlobalKey shot,
+  int width,
+  String label,
+) async {
+  expect(t.takeException(), isNull);
+  final dir = Platform.environment['RECEIPT_OUT'];
+  if (dir == null) return;
+  final layer =
+      shot.currentContext!.findRenderObject() as RenderRepaintBoundary;
+  await t.runAsync(() async {
+    final image = await layer.toImage(pixelRatio: 1);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    final file = File('$dir/$width-$label.png');
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(data!.buffer.asUint8List());
+    image.dispose();
+  });
+}
+
+Widget page(GlobalKey shot, ServerPage server) => RepaintBoundary(
+  key: shot,
+  child: MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: bg,
+      fontFamily: 'Inter',
+      colorScheme: const ColorScheme.dark(primary: corn, surface: panel),
+      splashFactory: InkRipple.splashFactory,
+    ),
+    home: server,
+  ),
+);
+
 void main() {
+  test(
+    '51 salinan, respons parsial, sesi berganti dan versi kedaluwarsa',
+    () async {
+      final fixture = _Fixture();
+      final api = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        Memory(),
+        adapter: fixture,
+      );
+      addTearDown(api.close);
+      await api.login('synthetic@example.test', 'synthetic');
+      final db = Ledger(NativeDatabase.memory());
+      addTearDown(db.close);
+      await db.account(0, const Account('Lokal', 1000000, 0));
+      for (var i = 0; i < 51; i++) {
+        await db.receive(
+          api.owner.scope,
+          'tx$i',
+          Line('Nasi', -1200, 0, 0, DateTime.utc(2026, 1, 1, 0, i), 'Tunai'),
+          'a1',
+        );
+      }
+      final work = await Workspace.load(db);
+      final container = ProviderContainer(
+        overrides: [workspaceProvider.overrideWithValue(work)],
+      );
+      addTearDown(container.dispose);
+      final local = container.read(bookProvider.notifier);
+      final sync = BookBridge(local, await ServerBook.load(api));
+      final sizes = <int>[];
+      List<Json> rows(List<String> ids) {
+        sizes.add(ids.length);
+        return [
+          for (final id in ids.reversed)
+            {...fixture.row, 'id': id, if (id == 'tx0') 'amount': 1500},
+        ];
+      }
+
+      fixture.batch = rows;
+      final report = (await sync.scan(active: () => true))!;
+      expect(sizes, [50, 1]);
+      expect(report.same, 50);
+      final proposal = report.changes.single;
+      expect(proposal.remote, 'tx0');
+      expect(await db.copyLinks('another-user'), isEmpty);
+      expect(await sync.scan(active: () => false), isNull);
+      expect(sizes, [50, 1]);
+      sizes.clear();
+      expect(await sync.scan(active: () => sizes.isEmpty), isNull);
+      expect(sizes, [50]);
+
+      fixture.batch = (ids) => ids.length == 1 ? null : rows(ids);
+      await expectLater(
+        sync.scan(active: () => true),
+        throwsA(isA<Refusal>().having((e) => e.status, 'HTTP', 503)),
+      );
+      fixture.batch = (ids) => [
+        {...fixture.row, 'id': ids.first, 'userId': 2},
+      ];
+      await expectLater(sync.scan(active: () => true), throwsA(isA<Refusal>()));
+      fixture.batch = (ids) => [...rows(ids), ...rows(ids)];
+      await expectLater(sync.scan(active: () => true), throwsA(isA<Refusal>()));
+      fixture.batch = (ids) => [
+        {...rows(ids).single, 'reviewVersion': 'v2'},
+      ];
+      await expectLater(sync.apply(proposal), throwsA(isA<Refusal>()));
+      expect(local.current.total, 938800);
+      expect((await db.read()).total, 938800);
+      expect(fixture.posts, 0);
+    },
+  );
+
   testWidgets(
     'Tagihan 320 dp, riwayat dan pemeriksaan sesudah respons hilang',
     (t) async {
@@ -460,80 +598,6 @@ void main() {
     expect(find.text('Rahasia'), findsNothing);
     expect(fixture.posts, 0);
   });
-  testWidgets('Salin dua arah dan akses rekening di 320 dp', (t) async {
-    t.view.devicePixelRatio = 1;
-    t.view.physicalSize = const Size(320, 690);
-    addTearDown(t.view.reset);
-    final fixture = _Fixture();
-    final api = ServerSession(
-      Uri.parse('https://synthetic.invalid'),
-      Memory(),
-      adapter: fixture,
-    );
-    final db = Ledger(NativeDatabase.memory());
-    await db.account(0, const Account('Lokal', 10000, 0));
-    final work = await Workspace.load(db);
-    final container = ProviderContainer(
-      overrides: [workspaceProvider.overrideWithValue(work)],
-    );
-    final local = container.read(bookProvider.notifier);
-    await local.post(
-      Line('Kopi', -2500, 0, 0, DateTime.utc(2026, 1, 1), 'QRIS'),
-    );
-    await t.pumpWidget(
-      MaterialApp(home: ServerPage(api, hidden: true, local: local)),
-    );
-    await t.pumpAndSettle();
-    Future<void> tap(Finder target) async {
-      await t.ensureVisible(target.last);
-      await t.pumpAndSettle();
-      await t.tap(target.last);
-      await t.pumpAndSettle();
-    }
-
-    await tap(find.text('Masuk'));
-    expect(find.text('Kirim dari buku lokal'), findsNothing);
-    expect(find.text('Rekening dan akses'), findsNothing);
-    await tap(find.byTooltip('Buka nominal'));
-    await tap(find.text('Rekening dan akses'));
-    await tap(find.text('Undangan masuk'));
-    expect(find.textContaining('Belum ada data'), findsOneWidget);
-    await tap(find.text('Kirim dari buku lokal'));
-    await tap(find.text('Kopi'));
-    await tap(find.text('Periksa'));
-    expect(fixture.posts, 0);
-    expect(find.text('Rp47.500'), findsOneWidget);
-    await tap(find.text('Kirim transaksi'));
-    expect(fixture.posts, 1);
-    expect(local.current.total, 7500);
-    await tap(find.text('Kirim dari buku lokal'));
-    expect(find.text('Tidak ada transaksi lokal baru.'), findsOneWidget);
-    fixture.includeRows = true;
-    await tap(find.byTooltip('Muat ulang'));
-    expect(find.text('Rahasia'), findsNothing);
-    await tap(find.text('Nasi'));
-    await tap(find.text('Salin ke buku lokal'));
-    await tap(find.text('Periksa'));
-    expect(local.current.total, 7500);
-    await tap(find.text('Salin transaksi'));
-    expect(local.current.total, 6300);
-    expect((await db.read()).total, 6300);
-    fixture.price = 1400;
-    await tap(find.byTooltip('Muat ulang'));
-    expect(find.textContaining('Periksa koreksi'), findsOneWidget);
-    await tap(find.text('Nasi'));
-    expect(find.text('Salin ke buku lokal'), findsNothing);
-    await tap(find.text('Periksa salinan lokal'));
-    expect(local.current.total, 6300);
-    expect(find.text('Rp6.100'), findsOneWidget);
-    await tap(find.text('Terapkan koreksi lokal'));
-    expect(local.current.total, 6100);
-    expect((await db.read()).lines, hasLength(2));
-    expect(find.textContaining('Tersalin'), findsOneWidget);
-    await t.pumpWidget(const SizedBox.shrink());
-    container.dispose();
-    await db.close();
-  });
   test('CSV menjaga batas WIT, tanda rupiah, kutipan, dan pilihan privasi', () {
     final rows = [
       <String, dynamic>{
@@ -671,6 +735,115 @@ void main() {
       }
     });
     for (final width in [320, 393]) {
+      testWidgets('Salin dua arah dan akses rekening di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 690 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture();
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        final db = Ledger(NativeDatabase.memory());
+        await db.account(0, const Account('Lokal', 10000, 0));
+        final work = await Workspace.load(db);
+        final container = ProviderContainer(
+          overrides: [workspaceProvider.overrideWithValue(work)],
+        );
+        final local = container.read(bookProvider.notifier);
+        await local.post(
+          Line('Kopi', -2500, 0, 0, DateTime.utc(2026, 1, 1), 'QRIS'),
+        );
+        final shot = GlobalKey();
+        await t.pumpWidget(
+          page(shot, ServerPage(api, hidden: true, local: local)),
+        );
+        await t.pumpAndSettle();
+        Future<void> tap(Finder target) async {
+          await t.ensureVisible(target.last);
+          await t.pumpAndSettle();
+          await t.tap(target.last);
+          await t.pumpAndSettle();
+        }
+
+        await tap(find.text('Masuk'));
+        expect(find.text('Kirim dari buku lokal'), findsNothing);
+        expect(find.text('Rekening dan akses'), findsNothing);
+        await tap(find.byTooltip('Buka nominal'));
+        await tap(find.text('Rekening dan akses'));
+        await tap(find.text('Undangan masuk'));
+        expect(find.textContaining('Belum ada data'), findsOneWidget);
+        await tap(find.text('Kirim dari buku lokal'));
+        await tap(find.text('Kopi'));
+        await tap(find.text('Periksa'));
+        expect(fixture.posts, 0);
+        expect(find.text('Rp47.500'), findsOneWidget);
+        await tap(find.text('Kirim transaksi'));
+        expect(fixture.posts, 1);
+        expect(local.current.total, 7500);
+        await tap(find.text('Kirim dari buku lokal'));
+        expect(find.text('Tidak ada transaksi lokal baru.'), findsOneWidget);
+        fixture.includeRows = true;
+        await tap(find.byTooltip('Muat ulang'));
+        expect(find.text('Rahasia'), findsNothing);
+        await tap(find.text('Nasi'));
+        await tap(find.text('Salin ke buku lokal'));
+        await tap(find.text('Periksa'));
+        expect(local.current.total, 7500);
+        await tap(find.text('Salin transaksi'));
+        expect(local.current.total, 6300);
+        expect((await db.read()).total, 6300);
+        fixture.price = 1400;
+        await tap(find.byTooltip('Muat ulang'));
+        expect(find.textContaining('Periksa koreksi'), findsOneWidget);
+        await tap(find.text('Nasi'));
+        expect(find.text('Salin ke buku lokal'), findsNothing);
+        await tap(find.text('Periksa salinan lokal'));
+        expect(local.current.total, 6300);
+        expect(find.text('Rp6.100'), findsOneWidget);
+        await tap(find.text('Terapkan koreksi lokal'));
+        expect(local.current.total, 6100);
+        expect((await db.read()).lines, hasLength(2));
+        expect(find.textContaining('Tersalin'), findsOneWidget);
+        expect(find.text('2 salinan cocok'), findsOneWidget);
+        await tap(find.text('Rencana'));
+        expect(find.text('Nasi'), findsNothing);
+        final beforeResume = fixture.checks;
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        fixture
+          ..price = 1650
+          ..balance = 45850;
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await t.pumpAndSettle();
+        expect(fixture.checks, greaterThan(beforeResume));
+        expect(find.text('Rp45.850'), findsWidgets);
+        expect(find.text('Nasi'), findsNothing);
+        expect(local.current.total, 6100);
+        await capture(t, shot, width, 'terdeteksi');
+        await tap(find.text('1 salinan berbeda'));
+        expect(find.text('Salinan di perangkat'), findsOneWidget);
+        await capture(t, shot, width, 'salinan');
+        await tap(find.text('Nasi'));
+        expect(find.text('Rp5.850'), findsOneWidget);
+        await capture(t, shot, width, 'koreksi');
+        await tap(find.text('Terapkan koreksi lokal'));
+        expect(local.current.total, 5850);
+        expect((await db.read()).lines, hasLength(2));
+        expect(find.text('2 salinan cocok'), findsOneWidget);
+        await tap(find.byTooltip('Samarkan nominal'));
+        final beforePrivate = fixture.checks;
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await t.pumpAndSettle();
+        expect(fixture.checks, beforePrivate);
+        expect(find.text('2 salinan cocok'), findsNothing);
+        await t.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+        await db.close();
+      });
+    }
+    for (final width in [320, 393]) {
       testWidgets('Buka ulang, cek bukti dan kembali ke layar $width dp', (
         t,
       ) async {
@@ -713,41 +886,7 @@ void main() {
         final api = connect();
         fixture.offline = width == 320;
         final shot = GlobalKey();
-        Future<void> capture(String label) async {
-          expect(t.takeException(), isNull);
-          final dir = Platform.environment['RECEIPT_OUT'];
-          if (dir == null) return;
-          final layer =
-              shot.currentContext!.findRenderObject() as RenderRepaintBoundary;
-          await t.runAsync(() async {
-            final image = await layer.toImage(pixelRatio: 1);
-            final data = await image.toByteData(format: ui.ImageByteFormat.png);
-            final file = File('$dir/$width-$label.png');
-            await file.parent.create(recursive: true);
-            await file.writeAsBytes(data!.buffer.asUint8List());
-            image.dispose();
-          });
-        }
-
-        await t.pumpWidget(
-          RepaintBoundary(
-            key: shot,
-            child: MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: ThemeData(
-                brightness: Brightness.dark,
-                scaffoldBackgroundColor: bg,
-                fontFamily: 'Inter',
-                colorScheme: const ColorScheme.dark(
-                  primary: corn,
-                  surface: panel,
-                ),
-                splashFactory: InkRipple.splashFactory,
-              ),
-              home: ServerPage(api, hidden: width == 320),
-            ),
-          ),
-        );
+        await t.pumpWidget(page(shot, ServerPage(api, hidden: width == 320)));
         await t.pumpAndSettle();
         if (width == 320) {
           fixture.offline = false;
@@ -761,7 +900,7 @@ void main() {
         expect(fixture.lookups, 1);
         expect(find.text('Menunggu bukti'), findsOneWidget);
         expect(await api.queue.pending(), hasLength(1));
-        await capture('tertunda');
+        await capture(t, shot, width, 'tertunda');
         await t.tap(find.text('Periksa bukti'));
         await t.pumpAndSettle();
         expect(fixture.lookups, 2);
@@ -786,7 +925,7 @@ void main() {
         expect(find.text('Menunggu bukti'), findsNothing);
         expect(find.text('Nasi'), findsOneWidget);
         expect(find.text('Rahasia'), findsNothing);
-        await capture('pulih');
+        await capture(t, shot, width, 'pulih');
       });
     }
   });

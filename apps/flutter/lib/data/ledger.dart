@@ -158,6 +158,22 @@ class Ledger extends GeneratedDatabase {
         await confirm(scope, line.id, remote);
       });
 
+  // Limit network lookups to confirmed ordinary entries in this exact book.
+  // Missing server rows never imply a local deletion.
+  Future<Map<String, ({String id, String? source})>> copyLinks(
+    String scope,
+  ) async {
+    final rows = await customSelect(
+      '''SELECT l.uuid,l.remote,l.source FROM links l
+         JOIN journal j ON j.uuid=l.uuid
+         WHERE l.scope=? AND l.remote IS NOT NULL AND j.destination IS NULL
+           AND NOT EXISTS (SELECT 1 FROM discarded d WHERE d.uuid=l.uuid)
+         ORDER BY j.instant DESC, j.uuid''',
+      variables: [Variable.withString(scope)],
+    ).get();
+    return _linkMap(rows);
+  }
+
   // Bound both the SELECT and its output to the visible server page.
   Future<Map<String, ({String id, String? source})>> matches(
     String scope,
@@ -170,6 +186,10 @@ class Ledger extends GeneratedDatabase {
         for (final key in [scope, ...ids]) Variable.withString(key),
       ],
     ).get();
+    return _linkMap(rows);
+  }
+
+  Map<String, ({String id, String? source})> _linkMap(List<QueryRow> rows) {
     return {
       for (final r in rows)
         r.read<String>('remote'): (

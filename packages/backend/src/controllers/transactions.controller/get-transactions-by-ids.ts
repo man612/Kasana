@@ -9,10 +9,15 @@ const schema = z.object({
   }),
 });
 
-export default createController(schema, async ({ user, query }) => {
+export default createController(schema, async ({ user, query, req, res }) => {
+  const reviewed = req.get('X-Lajur-Review') === '1';
+  if (reviewed) {
+    res.set('Cache-Control', 'private, no-store');
+  }
   const data = await transactionsService.getTransactionsByIds({
     userId: user.id,
     ids: query.ids,
+    reviewed,
   });
 
   return { data };

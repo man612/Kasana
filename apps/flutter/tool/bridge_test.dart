@@ -144,12 +144,16 @@ void main() {
     expect(await sync.available(), isEmpty);
     Future<Json> breadRow() async =>
         (await sync.server.journal(search: 'Roti')).single;
+    // Independent cookie jar for the same account on another device.
+    final otherDevice = session(Memory());
+    await otherDevice.login(login, pass);
     Future<void> edit(int amount) async {
-      await sync.server.submit(
-        sync.server.draft(
+      final remote = await ServerBook.load(otherDevice);
+      await remote.submit(
+        remote.draft(
           'edit',
           a,
-          row: await breadRow(),
+          row: (await remote.journal(search: 'Roti')).single,
           payload: {'amount': amount, 'note': 'Roti baru'},
         ),
       );
@@ -158,7 +162,11 @@ void main() {
 
     expect((await sync.compare([bread])).values.single.status, CopyStatus.same);
     await edit(3200);
-    final stale = (await sync.compare([await breadRow()])).values.single;
+    expect(await sync.server.journal(bank: b, search: 'Roti'), isEmpty);
+    final detected = (await sync.scan(active: () => true))!;
+    expect(detected.same, 1);
+    expect(detected.total, 2); // The transfer is deliberately out of scope.
+    final stale = detected.changes.single;
     expect(stale.status, CopyStatus.changed);
     expect(stale.after, 80800);
     await edit(3300);
@@ -187,6 +195,20 @@ void main() {
       (await sync.compare([await breadRow()])).values.single.status,
       CopyStatus.same,
     );
+    final reviewed = await breadRow();
+    final remoteBook = await ServerBook.load(otherDevice);
+    await remoteBook.submit(remoteBook.draft('trash', a, row: reviewed));
+    final missing = (await sync.scan(active: () => true))!;
+    expect(missing.unavailable.single.id, change.old.id);
+    expect(missing.changes, isEmpty);
+    expect(local.current.total, 81700);
+    await otherDevice.exchange(
+      '/transactions/trash/restore',
+      body: {
+        'transactionIds': [reviewed['id']],
+      },
+    );
+    expect((await sync.scan(active: () => true))!.same, 2);
     final second = session(Memory());
     final email = '${uuid.v4()}@example.test';
     await second.login(email, uuid.v4(), name: 'Dua');
@@ -219,6 +241,10 @@ void main() {
       a,
     );
     expect((await ServerBook.load(second)).accounts, isEmpty);
+    expect(
+      rowsOf(await second.request('/transactions/by-ids?ids=${bread['id']}')),
+      isEmpty,
+    );
     expect((await second.exchange('/accounts/$a'))['currentBalance'], 80700);
     expect(await (await ServerBook.load(second)).journal(bank: a), isNotEmpty);
     await expectLater(
@@ -262,9 +288,10 @@ void main() {
     expect((await ServerBook.load(api)).account(b)['name'], 'Baru');
     final other = session(Memory());
     await other.login(login, pass);
-    expect(await api.sessionDates(), hasLength(2));
+    expect(await api.sessionDates(), hasLength(3));
     await api.revokeOthers();
     expect(await api.sessionDates(), hasLength(1));
+    await expectLater(otherDevice.request('/user'), throwsA(isA<Refusal>()));
     await expectLater(other.request('/user'), throwsA(isA<Refusal>()));
     await api.logout();
     await second.logout();

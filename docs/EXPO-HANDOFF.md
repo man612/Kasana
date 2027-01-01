@@ -1,6 +1,16 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · pulihkan bukti di Buku server
+## Flutter · cek salinan di luar halaman jurnal
+
+Lanjutan [eb29b89cd](https://github.com/man612/Kasana/commit/eb29b89cdfb89821a517b9a4c6fc14942e504824) di `product/flutter-indonesia`. [Bukti baru](review-flutter-indonesia/salinan/README.md) · [Daftar fungsi](FLUTTER-PARITAS.md).
+
+- [Buku server](../apps/flutter/lib/server.dart) memuat ulang saldo dan jurnal saat kembali aktif dengan nominal terlihat, termasuk ketika antrean kosong. [Pemeriksaan](../apps/flutter/lib/data/bridge.dart) berjalan di luar pengambilan halaman dan berhenti saat layar ditinggalkan. Perubahan filter tidak memulai pemeriksaan penuh lagi.
+- [Ringkasan](../apps/flutter/lib/copy_report.dart) memisahkan salinan cocok, berbeda dan terbatas. Hanya nominal dan catatan yang dapat dikoreksi setelah persetujuan. Tidak ada pengiriman transaksi baru atau penghapusan lokal otomatis.
+- Gunakan backend dari revisi yang sama. [Rute per ID](../packages/backend/src/controllers/transactions.controller/get-transactions-by-ids.ts) mendukung permintaan tinjauan, menolak cache dan menyertakan versi pada baris milik pengguna. [Layanan](../packages/backend/src/services/transactions/get-by-ids.ts) mempertahankan kontrak lama tanpa header. Server lama tanpa versi tidak dapat mengonfirmasi penyalinan.
+- [Tes layar dan 51 salinan](../apps/flutter/test/server_widget_test.dart) serta [dua sesi terpisah](../apps/flutter/tool/bridge_test.dart) mencakup revisi usang, hilangnya akses, sampah dan pemulihan. Flutter analyze, typecheck backend, lint berkas TypeScript dan pemeriksaan paritas statis lulus. 72 tes host dan 5 tes integrasi API lulus. APK profile ARM64 bertanda tangan uji telah diverifikasi. SHA-256 `2399d9b161ac210e7610db688370c70699e5a0d407cab4ae3db5e3b80aaf4497`.
+- Uji lanjutan mencakup koreksi cicilan secara atomik, tagihan, penyelarasan transaksi baru lintas perangkat atas persetujuan dan perilaku koneksi lambat. APK biasa tetap lokal. Belum ada uji Moto G45 atau server HTTPS dari perangkat.
+
+## Arsip · Flutter, pulihkan bukti di Buku server
 
 Lanjutan [bab3a5b7b](https://github.com/man612/Kasana/commit/bab3a5b7b93ea0677c29b0fe1f685b7d7f478588) di `product/flutter-indonesia`. [Bukti baru dan cara uji](review-flutter-indonesia/pemulihan/README.md) · [Panduan](../apps/flutter/README.md#pemulihan-saat-jaringan-terganggu).
 

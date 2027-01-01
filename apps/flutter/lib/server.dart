@@ -23,6 +23,7 @@ part 'resources.dart';
 part 'bills.dart';
 part 'loans.dart';
 part 'exchange.dart';
+part 'copy_report.dart';
 part 'access.dart';
 part 'organizer.dart';
 part 'overview.dart';
@@ -65,6 +66,9 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       WidgetsBinding.instance.lifecycleState == null ||
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
   Map<String, CopyReview> copies = {};
+  CopyReport? copyReport;
+  int scanNumber = 0;
+  bool scanFailed = false;
   @override
   void initState() {
     super.initState();
@@ -180,10 +184,21 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
   }
 
   void warn(String text) => setState(() => notice = text);
-  Future<void> run(Future<void> Function() task) async {
+  Future<void> changeView(Future<void> Function() task) =>
+      run(task, refreshLinks: false);
+
+  Future<void> run(
+    Future<void> Function() task, {
+    bool refreshLinks = true,
+  }) async {
     if (busy || !mounted) return;
     if (_timer != null) stopRetries();
     setState(() {
+      if (refreshLinks) {
+        scanNumber++;
+        copyReport = null;
+        scanFailed = false;
+      }
       busy = true;
       billMatches = null;
       notice = '';
@@ -233,7 +248,36 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         // A retry can finish while the journal is scrolled past the notice.
         if (notice.isNotEmpty && _scroll.hasClients) _scroll.jumpTo(0);
         setState(() => busy = false);
+        if (refreshLinks && ready && authenticated && !hidden) {
+          unawaited(scanCopies());
+        }
       }
+    }
+  }
+
+  Future<void> scanCopies() async {
+    final link = bridge;
+    final generation = _generation;
+    if (link == null || !active(generation) || pending.isNotEmpty) return;
+    final scan = ++scanNumber;
+    bool current() => scan == scanNumber && active(generation);
+    try {
+      final report = await link.scan(active: current);
+      if (!current() || report == null) return;
+      setState(() {
+        copyReport = report;
+        scanFailed = false;
+      });
+    } catch (error) {
+      if (!current()) return;
+      if (error is Refusal && error.status == 401 && !picking) {
+        await run(() => Future.error(error));
+        return;
+      }
+      setState(() {
+        copyReport = null;
+        scanFailed = true;
+      });
     }
   }
 
@@ -276,10 +320,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     if (!mounted) return;
     if (state != AppLifecycleState.resumed) {
       setState(stopRetries);
-    } else if (!busy &&
-        !picking &&
-        active(_generation) &&
-        (pending.isNotEmpty || billCheck != null)) {
+    } else if (!busy && !picking && active(_generation)) {
       reload();
     }
   }
@@ -442,7 +483,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     if (raw.isNotEmpty && (d == null || dayOf(d).substring(0, 7) != raw)) {
       return warn('Periksa bulan.');
     }
-    await run(() async {
+    await changeView(() async {
       search = fields['text']!;
       bank = fields['bank'] == 'all' ? null : fields['bank'];
       month = d;
@@ -542,7 +583,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         label,
         () {
           if (!selected) {
-            run(() async {
+            changeView(() async {
               planned = plan;
               offset = 0;
             });
@@ -646,6 +687,10 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       ),
       gap(10),
       group([
+        if (copyReport case final report? when report.total > 0)
+          reportRow(report),
+        if (scanFailed)
+          menuRow('Cek ulang salinan', LucideIcons.refresh_cw, reload),
         menuRow('Rekening dan akses', LucideIcons.wallet, () => pick(access)),
         if (bridge != null && sources.isNotEmpty)
           menuRow(
@@ -681,7 +726,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     gap(10),
     if (search.isNotEmpty || bank != null || month != null)
       TextButton(
-        onPressed: () => run(() async {
+        onPressed: () => changeView(() async {
           search = '';
           bank = null;
           month = null;
@@ -738,7 +783,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         children: [
           if (offset > 0)
             TextButton(
-              onPressed: () => run(() async {
+              onPressed: () => changeView(() async {
                 offset -= pageSize;
               }),
               child: const Text('Sebelumnya'),
@@ -746,7 +791,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
           txt('Hal. ${1 + offset ~/ pageSize}', 12, muted),
           if (hasNext)
             TextButton(
-              onPressed: () => run(() async {
+              onPressed: () => changeView(() async {
                 offset += pageSize;
               }),
               child: const Text('Berikutnya'),
@@ -773,8 +818,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
                       });
                     } else {
                       setState(() => hidden = !hidden);
-                      if (!hidden &&
-                          (pending.isNotEmpty || billCheck != null)) {
+                      if (!hidden) {
                         reload();
                       }
                     }
@@ -808,7 +852,6 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
                   if (busy)
                     const LinearProgressIndicator()
                   else ...[
-                    if (picking) txt('Menunggu pilihan…', 12, muted),
                     if (notice.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 16),
