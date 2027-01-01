@@ -1,5 +1,9 @@
 # LAJUR. · Keputusan desain Yasman
 
+## Draf Flutter · 2 Januari 2027
+
+Pratinjau anggaran mengikuti referensi Yasman. Nominal utama di atas batang pembagian, pilihan arah dengan kapsul putih bergerak di atas grafit, ikon kategori berwarna dan angka rata kanan. Warna membantu mengenali kategori. Label teks dan angka tetap menjadi acuan. Gerak mengikuti pengaturan pengurangan animasi. Lihat hasil uji sintetis [320 dp](docs/review-flutter-indonesia/anggaran/320-batas.png) dan [393 dp](docs/review-flutter-indonesia/anggaran/393-batas.png).
+
 ## Draf Flutter · 1 Januari 2027
 
 Arah pengguna masih terbuka. Draf ini memakai Inter Variable, arang netral, biru dan putih untuk tindakan, tiga warna kategori serta mint dan koral untuk arus bersih. Pipit dipindahkan ke header di layar sempit. Bentuk 1:1 untuk dua ringkasan, pilihan bulan berbentuk kapsul, batas putih untuk batang bersih aktif dan arsiran untuk nominal terpilih. Kartu menggunakan gambar asli yang dipotong pada tampilan. Review [bukti Flutter](docs/review-flutter-indonesia/README.md) termasuk komposisi 320 dan 393, privasi dan cek batas. Halaman berikut tetap merekam keputusan desain terdahulu. Pemilik belum menyetujui gaya Flutter.

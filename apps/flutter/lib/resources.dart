@@ -129,7 +129,7 @@ extension _Resources on _ServerPageState {
         case _Family.investments:
           await positions(path);
         case _Family.budgets:
-          await budgetLines(path);
+          await budgetLines(selected['id']);
         case _Family.categories || _Family.tags || _Family.vehicles:
           final car = kind == _Family.vehicles;
           final edit = await _form(context, kind.title, {
@@ -387,7 +387,8 @@ extension _Resources on _ServerPageState {
     });
   }
 
-  Future<void> budgetLines(String path) async {
+  Future<void> budgetLines(String planId) async {
+    final path = '/budget-plans/$planId';
     final periods = rowsOf(await api.request('$path/periods'));
     if (!mounted) return;
     final i = await options(context, 'Periode', [
@@ -399,6 +400,7 @@ extension _Resources on _ServerPageState {
     if (!mounted) return;
     final pick = await options(context, 'Sisa anggaran', [
       'Tambah kategori',
+      if (bridge != null) 'Selaraskan batas',
       for (final line in lines)
         '${line['name']} · ${rp(rupiah(line['available']))}',
     ], -1);
@@ -419,7 +421,10 @@ extension _Resources on _ServerPageState {
         });
       }
     } else {
-      final line = lines[pick - 1];
+      if (bridge != null && pick == 1) {
+        return reviewLimits(planId, periods[i]['id']);
+      }
+      final line = lines[pick - (bridge == null ? 1 : 2)];
       final v = await _form(context, line['name'], {
         'value': const _Field('Batas periode (Rp)', numeric: true),
       }, submit: 'Simpan batas');

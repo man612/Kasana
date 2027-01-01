@@ -84,6 +84,12 @@ Secara bawaan tombol server tidak muncul dan aplikasi tetap lokal. Untuk penguji
 - Perintah transaksi masuk antrean sebelum pengiriman. Gunakan Coba lagi dengan UUID tetap atau Minta pembatalan untuk memeriksa hasil di server. Perintah yang sudah dicatat tetap ada di jurnal. Perubahan saldo mengikuti pembacaan server. Pembuatan entitas, pembayaran tagihan dan pemulihan sampah memakai endpoint tersendiri tanpa antrean. Muat ulang jika koneksi terputus sebelum mencoba lagi.
 - **Rencana, aset dan pengaturan** memuat tagihan, pinjaman, kendaraan, target, portofolio, kekayaan bersih, kategori, tag, anggaran dan sampah. Lihat [batas tiap alur](../../docs/FLUTTER-PARITAS.md). Salinan transaksi memerlukan izin terpisah. Belum ada impor data Expo.
 
+### Selaraskan batas kategori
+
+Di Buku server → Rencana, aset dan pengaturan → Anggaran kategori, pilih rencana dan periode lalu **Selaraskan batas**. Pasangkan dulu semua rekening rencana di Salin otomatis. Gunakan rencana kategori IDR satu bulan kalender penuh dengan zona buku lokal. Baris harus berisi satu kategori bawaan yang sama pada semua pasangan.
+
+Pilih **Ke server** atau **Ke perangkat**. Periksa total kategori yang cocok dan nilai sebelumnya. Hanya batas positif yang berbeda untuk bulan tersebut yang disalin setelah persetujuan. Nilai kosong tidak menghapus batas. Saldo, batas total dan periode lain tetap. Jika data berubah, buka kembali periode untuk memeriksa ulang. Penyuntingan manual satu baris tetap tersedia.
+
 ### Pinjaman dan cicilan
 
 **Analisis → Simulasi pinjaman** tersedia di buku lokal saat nominal terlihat. Isi sisa pokok, bunga tahunan (0 sampai 99,9999%), cicilan bulanan dan tambahan opsional. [Kalkulator](lib/data/loan_projection.dart) menghitung bunga dari sisa pokok sebelum pembayaran di akhir bulan. Bunga dibulatkan ke rupiah terdekat tiap bulan, setengah rupiah ke atas. Geser bulan untuk memeriksa pembagian cicilan hingga pembayaran terakhir. Jika pembayaran tidak menutup bunga atau pokok masih tersisa setelah 1.200 bulan, aplikasi memberi peringatan. Simulasi tidak mencakup biaya lain, tidak menghubungi server dan hilang ketika ditutup. [Uji simulasi](test/loan_simulation_test.dart).

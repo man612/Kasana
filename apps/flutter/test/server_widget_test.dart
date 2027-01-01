@@ -23,6 +23,24 @@ import 'package:material_ui/material_ui.dart';
 import 'reviewed_test.dart' show Memory;
 
 class _Fixture implements HttpClientAdapter {
+  bool budgeting = false;
+  final caps = [450000, 150000, 225000];
+  int writes = 0;
+  Json get plan => {
+    'id': 'test',
+    'name': 'Rumah',
+    'type': 'category_caps',
+    'currencyCode': 'IDR',
+    'cadence': 'months',
+    'intervalN': 1,
+    'zone': 'WIB',
+    'anchorDate': '2027-01-01',
+  };
+  Json get period => {
+    'id': 'jan',
+    'startDate': '2027-01-01',
+    'endDate': '2027-02-01',
+  };
   int balance = 50000;
   int posts = 0;
   int lookups = 0;
@@ -99,7 +117,7 @@ class _Fixture implements HttpClientAdapter {
         if (offline) return ResponseBody.fromString('{}', 503);
         result = {'id': 1};
       case '/user/settings':
-        result = {'timezone': 'WIT'};
+        result = {'timezone': budgeting ? 'WIB' : 'WIT'};
       case '/user/currencies/base':
         result = {'currencyCode': 'IDR'};
       case '/accounts':
@@ -116,9 +134,46 @@ class _Fixture implements HttpClientAdapter {
               'currentBalance': balance,
             },
         ];
+      case '/budget-plans':
+        result = [plan];
+      case '/budget-plans/test':
+        result = {
+          'plan': plan,
+          'accountIds': ['a1'],
+        };
+      case '/budget-plans/test/periods':
+        result = [period];
+      case '/budget-plans/test/periods/jan':
+      case '/budget-plans/test/periods/jan/review-limits':
+        if (options.method == 'PUT') {
+          writes++;
+          for (final change in rowsOf(options.data['changes'])) {
+            caps[int.parse(change['lineId'])] = change['amount'];
+          }
+        }
+        result = {
+          'period': period,
+          'lines': [
+            for (int i = 0; i < 3; i++)
+              {
+                'lineId': '$i',
+                'categoryIds': [
+                  ['c', 't', 's'][i],
+                ],
+                'name': ['Dapur', 'Perjalanan', 'Kebutuhan'][i],
+                'assigned': caps[i],
+                'available': caps[i],
+                'assignedSource': 'override',
+              },
+          ],
+        };
       case '/categories':
         result = [
           {'name': 'Makan', 'id': 'c', 'key': 'food'},
+          if (budgeting) ...[
+            {'name': 'Transportasi', 'id': 't', 'key': 'transportation'},
+            {'name': 'Belanja', 'id': 's', 'key': 'shopping'},
+          ],
         ];
       case '/transactions/transfer-recommendations':
         result = [
@@ -876,6 +931,98 @@ void main() {
         expect(fixture.posts, 2);
         expect(fixture.payments, 0);
         expect(fixture.balance, 50000);
+        expect(t.takeException(), isNull);
+      });
+      testWidgets('Periksa batas anggaran di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 690 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()..budgeting = true;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        final db = Ledger(NativeDatabase.memory());
+        await db.account(0, const Account('Lokal', 10000, 0));
+        final work = await Workspace.load(db);
+        final container = ProviderContainer(
+          overrides: [workspaceProvider.overrideWithValue(work)],
+        );
+        final local = container.read(bookProvider.notifier);
+
+        addTearDown(db.close);
+        addTearDown(container.dispose);
+        final month = DateTime.utc(2027);
+        await local.setLimits(month, [550000, 200000, 125000]);
+        final shot = GlobalKey();
+        final updates = <String, int>{};
+        await t.pumpWidget(
+          page(
+            shot,
+            ServerPage(
+              api,
+              hidden: false,
+              local: local,
+              onLimits: updates.addAll,
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        Future<void> tap(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        await tap('Masuk');
+        await db.allow(
+          IncomingRule(
+            api.owner.scope,
+            'a1',
+            0,
+            '2026-01-01T00:00:00Z',
+            'rev',
+            {'c': 0, 't': 1, 's': 2},
+          ),
+          () => true,
+        );
+        Future<void> open() async {
+          for (final label in [
+            'Rencana, aset dan pengaturan',
+            'Anggaran kategori',
+            'Rumah',
+            '2027-01-01',
+            'Selaraskan batas',
+          ]) {
+            await tap(label);
+          }
+        }
+
+        await open();
+        expect(find.text('Rp875.000'), findsOneWidget);
+        await capture(t, shot, width, 'batas');
+        await tap('Ke perangkat');
+        expect(find.text('Rp825.000'), findsOneWidget);
+        expect(fixture.writes, 0);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        expect(updates, isEmpty);
+        await open();
+        if (width == 320) {
+          await tap('Ke perangkat');
+          await tap('Terapkan ke perangkat');
+          expect(updates[limitKey(month, 0)], 450000);
+          expect(fixture.writes, 0);
+        } else {
+          await tap('Terapkan ke server');
+          expect(fixture.caps, [550000, 200000, 125000]);
+          expect(fixture.writes, 1);
+          expect(updates, isEmpty);
+        }
+        expect(local.current.total, 10000);
         expect(t.takeException(), isNull);
       });
       testWidgets('Salin dua arah dan akses rekening di $width dp', (t) async {

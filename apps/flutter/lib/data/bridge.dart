@@ -10,6 +10,7 @@ import 'reviewed.dart';
 import 'server_book.dart';
 
 part 'incoming.dart';
+part 'budget_sync.dart';
 part 'outgoing.dart';
 
 const _payments = {

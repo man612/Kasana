@@ -521,8 +521,14 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
                 Navigator.push(
                   context,
                   MaterialPageRoute<void>(
-                    builder: (_) =>
-                        ServerPage(session, hidden: private, local: controller),
+                    builder: (_) => ServerPage(
+                      session,
+                      hidden: private,
+                      local: controller,
+                      onLimits: (values) {
+                        if (mounted) setState(() => limits.addAll(values));
+                      },
+                    ),
                   ),
                 );
               } on FormatException catch (_) {

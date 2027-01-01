@@ -1,0 +1,218 @@
+part of 'server.dart';
+
+extension _BudgetReview on _ServerPageState {
+  Future<void> reviewLimits(String plan, String period) async {
+    final generation = _generation;
+    final link = bridge!;
+    try {
+      final seen = await link.reviewBudget(plan, period);
+      if (!mounted || !active(generation)) return;
+      final upload = await sheet<bool>(
+        context,
+        'Selaraskan batas',
+        (c) => [
+          _LimitReview(
+            seen,
+            [for (final id in seen.accounts) sources[id]!].join(', '),
+          ),
+        ],
+      );
+      if (upload == null || !active(generation)) return;
+      await changeView(() async {
+        try {
+          await link.applyBudget(
+            seen,
+            upload: upload,
+            active: () => active(generation),
+          );
+          if (!upload) {
+            widget.onLimits?.call({
+              for (final p in seen.changes(false))
+                limitKey(seen.month, p.category): p.remote,
+            });
+          }
+          notice = upload
+              ? 'Batas bulan ini diperbarui di server.'
+              : 'Batas bulan ini diperbarui di perangkat.';
+        } on Refusal catch (e) {
+          if (e.status != 409) rethrow;
+          notice = 'Batas atau pasangan berubah. Buka kembali anggaran dan periksa nilainya.';
+        }
+      });
+    } on FormatException catch (e) {
+      if (active(generation)) warn(e.message);
+    }
+  }
+}
+
+class _LimitReview extends StatefulWidget {
+  final BudgetReview review;
+  final String accounts;
+  const _LimitReview(this.review, this.accounts);
+  @override
+  State<_LimitReview> createState() => _LimitReviewState();
+}
+
+class _LimitReviewState extends State<_LimitReview> {
+  bool upload = true;
+  @override
+  Widget build(BuildContext context) {
+    final review = widget.review;
+    final changes = review.changes(upload);
+    int prior(LimitPair p) => upload ? p.remote : p.local;
+    int after(LimitPair p) =>
+        p.canCopy(upload) ? (upload ? p.local : p.remote) : prior(p);
+    final total = review.pairs.fold<int>(0, (n, p) => n + after(p));
+    final positive = review.pairs.where((p) => after(p) > 0).toList();
+    final direction = upload ? 'server' : 'perangkat';
+    String cap(int n) => n == 0 ? '—' : rp(n);
+    Widget segment(bool send, String label) => Expanded(
+      child: Semantics(
+        selected: upload == send,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            foregroundColor: upload == send ? bg : muted,
+            padding: EdgeInsets.zero,
+          ),
+          onPressed: () => setState(() => upload = send),
+          child: Text(
+            label,
+            style: face(13, c: upload == send ? bg : muted, w: 630),
+          ),
+        ),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        txt(
+          '${review.name} · ${months[review.month.month - 1]} ${review.month.year} · ${review.zone}',
+          14,
+          white,
+          620,
+        ),
+        gap(4),
+        txt(widget.accounts, 12, muted),
+        gap(16),
+        Container(
+          decoration: fill(bg, 28),
+          padding: const EdgeInsets.all(3),
+          child: Stack(
+            children: [
+              AnimatedAlign(
+                duration: timing(context, 220),
+                curve: Curves.easeOutCubic,
+                alignment: upload
+                    ? Alignment.centerLeft
+                    : Alignment.centerRight,
+                child: FractionallySizedBox(
+                  widthFactor: .5,
+                  child: Container(height: 48, decoration: fill(white, 25)),
+                ),
+              ),
+              Row(
+                children: [
+                  segment(true, 'Ke server'),
+                  segment(false, 'Ke perangkat'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        gap(14),
+        group([
+          gap(9),
+          txt('Total kategori terpilih di $direction', 12, muted),
+          gap(5),
+          figure(rp(total), 30),
+          gap(13),
+          if (total > 0)
+            SizedBox(
+              height: 10,
+              child: Row(
+                children: [
+                  for (final (i, p) in positive.indexed) ...[
+                    if (i > 0) gap(3),
+                    Expanded(
+                      flex: after(p),
+                      child: DecoratedBox(
+                        decoration: fill(tones[p.category], 8),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          gap(10),
+        ], color: raised),
+        gap(10),
+        for (final p in review.pairs)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: fill(
+                    tones[p.category].withValues(alpha: .12),
+                    18,
+                  ),
+                  child: Icon(
+                    symbols[p.category],
+                    size: 18,
+                    color: tones[p.category],
+                  ),
+                ),
+                gap(10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      txt(categories[p.category], 14, white, 610),
+                      gap(2),
+                      txt(p.name, 12, muted),
+                    ],
+                  ),
+                ),
+                gap(8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      figure(
+                        cap(after(p)),
+                        15,
+                        p.canCopy(upload) ? white : muted,
+                      ),
+                      gap(2),
+                      txt(
+                        p.canCopy(upload) ? 'Dari ${cap(prior(p))}' : 'Tetap',
+                        11,
+                        muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        gap(6),
+        if (review.skipped > 0)
+          txt('${review.skipped} baris tanpa pasangan dilewati.', 12, lemon),
+        txt(
+          'Hanya batas kategori bulan ini. Nilai kosong tidak menghapus batas. Saldo dan batas total tetap.',
+          12,
+          muted,
+        ),
+        gap(16),
+        LajurAction(
+          changes.isEmpty ? 'Tidak ada perubahan' : 'Terapkan ke $direction',
+          changes.isEmpty ? null : () => Navigator.pop(context, upload),
+        ),
+      ],
+    );
+  }
+}

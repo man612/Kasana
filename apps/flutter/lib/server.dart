@@ -22,6 +22,7 @@ import 'data/server_book.dart';
 
 part 'server_forms.dart';
 part 'resources.dart';
+part 'budget_review.dart';
 part 'bills.dart';
 part 'server_zone.dart';
 part 'loans.dart';
@@ -40,12 +41,14 @@ class ServerPage extends StatefulWidget {
   final ServerSession session;
   final bool hidden;
   final BookController? local;
+  final ValueChanged<Map<String, int>>? onLimits;
   final DateTime Function() clock;
   const ServerPage(
     this.session, {
     super.key,
     required this.hidden,
     this.local,
+    this.onLimits,
     this.clock = DateTime.now,
   });
   @override

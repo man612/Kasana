@@ -1,5 +1,13 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · batas kategori dua arah
+
+Lanjut di product/flutter-indonesia setelah [ea7a7482c](https://github.com/man612/Kasana/commit/ea7a7482cc7678af7b4df7bff9861de31167bf10) dengan [CI lulus](https://github.com/man612/Kasana/actions/runs/53211987569). Yasman telah mengizinkan lanjut. Goals aktif di sesi ini. Flutter utama, Rp0, data sintetis, tanpa rilis atau perubahan main.
+
+- [Pratinjau](../apps/flutter/lib/budget_review.dart) dan [API](../packages/backend/src/services/budget-plans/review-limits.ts) untuk satu bulan kalender IDR. Salin batas positif setelah konfirmasi. Periksa rekening, kategori, zona dan nilai lama. Tulis secara atomik per tujuan. Batas total, penghapusan, baris gabungan dan sinkron otomatis anggaran di luar tahap ini.
+- [Uji lokal](../apps/flutter/tool/budget_sync_test.dart) lulus dengan dua sesi dan pemilik lain, konflik satu baris membatalkan semua perubahan, saldo kedua buku tetap Rp100.000. Typecheck dan lint backend terkait lulus. Dua uji widget arah, batal dan konfirmasi lulus. Lihat [tampilan](../DESIGN.md).
+- Berikutnya pemulihan akses sesuai konfigurasi server, cicilan pokok dan bunga, penjadwalan lintas zona dan uji duplikat tambahan. HTTPS nyata, perangkat Moto, Keystore, TalkBack dan penghentian proses belum terverifikasi.
+
 ## Flutter · pengiriman dan mutasi di luar daftar pribadi
 
 Yasman meminta lanjut dari [0ed7e90c0](https://github.com/man612/Kasana/commit/0ed7e90c095e19a8f8c9085c507f7f995fa0dd66) di product/flutter-indonesia. Goals aktif di sesi ini. Flutter utama. Data uji sintetis, Rp0, tanpa rilis atau perubahan main.

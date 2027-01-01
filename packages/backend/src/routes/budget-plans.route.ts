@@ -17,6 +17,7 @@ import listPeriods from '@controllers/budget-plans/list-periods';
 import listPlans from '@controllers/budget-plans/list-plans';
 import restoreLine from '@controllers/budget-plans/restore-line';
 import restorePlan from '@controllers/budget-plans/restore-plan';
+import reviewLimits from '@controllers/budget-plans/review-limits';
 import setAssignment from '@controllers/budget-plans/set-assignment';
 import setLayout from '@controllers/budget-plans/set-layout';
 import setLineGoal from '@controllers/budget-plans/set-line-goal';
@@ -63,6 +64,7 @@ router.post('/:planId/lines/:lineId/restore', ...gatedWrite, restoreLine);
 router.put('/:planId/lines/:lineId/goal', ...gatedWrite, setLineGoal);
 router.delete('/:planId/lines/:lineId/goal', ...gatedWrite, deleteLineGoal);
 router.post('/:planId/lines/:lineId/goal/snooze', ...gatedWrite, snoozeLineGoal);
+router.put('/:planId/periods/:periodId/review-limits', ...gatedWrite, reviewLimits);
 router.put('/:planId/periods/:periodId/lines/:lineId/assignment', ...gatedWrite, setAssignment);
 
 export default router;
