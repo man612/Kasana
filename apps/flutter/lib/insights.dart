@@ -47,6 +47,13 @@ class Comparison extends StatefulWidget {
 
 class _ComparisonState extends State<Comparison> {
   Dimension by = Dimension.category;
+  Widget amountCell(int value, bool positive) => value == 0
+      ? txt('—', 13, muted)
+      : figure(
+          '${positive ? '+' : '−'}${rp(value)}',
+          13,
+          positive ? mint : white,
+        );
   @override
   Widget build(BuildContext context) {
     final book = widget.book, month = widget.month;
@@ -63,17 +70,45 @@ class _ComparisonState extends State<Comparison> {
         muted,
       ),
       gap(12),
-      Wrap(
-        spacing: 6,
-        children: [
-          for (final d in Dimension.values)
-            ChoiceChip(
-              selected: d == by,
-              onSelected: (_) => setState(() => by = d),
-              label: Text(d.name),
-            ),
-        ],
+      Container(
+        padding: const EdgeInsets.all(3),
+        decoration: fill(raised, 24),
+        child: Row(
+          children: [
+            for (final d in Dimension.values)
+              Expanded(
+                flex: d == Dimension.payment ? 12 : 10,
+                child: button(
+                  d.name,
+                  () => setState(() => by = d),
+                  AnimatedContainer(
+                    duration: timing(context),
+                    decoration: fill(by == d ? blue : raised, 22),
+                    height: 42,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: txt(d.name, 12, by == d ? white : muted, 600),
+                    ),
+                  ),
+                  selected: d == by,
+                ),
+              ),
+          ],
+        ),
       ),
+      if (keys.isNotEmpty) ...[
+        gap(16),
+        Row(
+          children: [
+            const SizedBox(width: 48),
+            Expanded(child: txt('Masuk', 12, muted)),
+            gap(6),
+            Expanded(child: txt('Keluar', 12, muted)),
+          ],
+        ),
+      ],
       if (keys.isEmpty) ...[
         gap(14),
         txt('Belum ada arus kas pada kedua bulan.', 13, muted),
@@ -98,13 +133,9 @@ class _ComparisonState extends State<Comparison> {
                     muted,
                   ),
                 ),
-                Expanded(
-                  child: figure('+${rp(data.$2?.income ?? 0)}', 13, mint),
-                ),
+                Expanded(child: amountCell(data.$2?.income ?? 0, true)),
                 gap(6),
-                Expanded(
-                  child: figure('−${rp(data.$2?.expense ?? 0)}', 13, white),
-                ),
+                Expanded(child: amountCell(data.$2?.expense ?? 0, false)),
               ],
             ),
           ),
@@ -171,8 +202,17 @@ class _ScenarioState extends State<Scenario> {
     inputFormatters: [
       FilteringTextInputFormatter.digitsOnly,
       LengthLimitingTextInputFormatter(12),
+      TextInputFormatter.withFunction((oldValue, value) {
+        if (value.text.isEmpty) return value;
+        final formatted = amount(int.parse(value.text));
+        return TextEditingValue(
+          text: formatted,
+          selection: TextSelection.collapsed(offset: formatted.length),
+        );
+      }),
     ],
-    onChanged: (s) => setState(() => change(int.tryParse(s) ?? 0)),
+    onChanged: (s) =>
+        setState(() => change(int.tryParse(s.replaceAll('.', '')) ?? 0)),
   );
   Widget slider(
     String label,

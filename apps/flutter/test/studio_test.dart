@@ -213,6 +213,24 @@ void main() {
       await capture('accounts');
       await tap('account0');
       await capture('mutasi');
+      final pencil = find.byTooltip('Ubah nama dan kartu');
+      if (pencil.hitTestable().evaluate().isEmpty) {
+        await tester.ensureVisible(pencil);
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(pencil);
+      await tester.pumpAndSettle();
+      expect(by('opening'), findsNothing);
+      await tester.enterText(by('name'), 'BCA Harian');
+      await tester.pumpAndSettle();
+      await capture('edit-account');
+      await tester.tap(find.text('Simpan rekening'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mutasi BCA Harian'), findsOneWidget);
+      await tester.dragFrom(Offset(width / 2, 210), const Offset(0, 485));
+      await tester.pumpAndSettle();
+      expect(find.text('BCA Harian'), findsWidgets);
+      expect(find.text('Rp6.713.500'), findsWidgets);
       await tap('account1');
       await tap('tab2');
       await capture('journal');
@@ -251,6 +269,25 @@ void main() {
       await tap('tab3');
       await capture('after-analysis');
       expect(find.text('Rp221.000'), findsOneWidget);
+      final sim = find.text('Simulasi investasi');
+      for (int i = 0; i < 6; i++) {
+        if (sim.hitTestable().evaluate().isNotEmpty) break;
+        await tester.dragFrom(Offset(width / 2, 440), const Offset(0, -310));
+        await tester.pumpAndSettle();
+      }
+      expect(sim.hitTestable(), findsOneWidget);
+      expect(find.text('−Rp0'), findsNothing);
+      expect(find.text('+Rp0'), findsNothing);
+      await capture('comparison');
+      await tester.tap(sim);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '1000000');
+      await tester.enterText(find.byType(TextField).at(1), '500000');
+      await tester.pumpAndSettle();
+      expect(find.text('Rp61.000.000'), findsWidgets);
+      await capture('simulation');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await play(12);
       await tap('tab0');
       await tap('settings');
