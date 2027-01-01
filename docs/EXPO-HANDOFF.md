@@ -1,6 +1,15 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · tagihan berulang
+## Flutter · pinjaman dan cicilan
+
+Lanjutan [b9b03b0d3](https://github.com/man612/Kasana/commit/b9b03b0d322b823b069ade8b86945c3a97d76ebf) di `product/flutter-indonesia`. Gunakan data sintetis. [Panduan uji](../apps/flutter/README.md#pinjaman-dan-cicilan).
+
+- **Analisis → Simulasi pinjaman** tersedia di APK lokal saat nominal terlihat. [Simulasi](../apps/flutter/lib/loan_simulation.dart) membandingkan jumlah bulan dan bunga dengan tambahan pembayaran bulanan. Pembulatan rupiah tiap bulan bisa berbeda dari proyeksi server. Input hilang setelah ditutup.
+- **Buku server → Rencana, aset dan pengaturan → Pinjaman** memuat [rencana, proyeksi, riwayat saldo UTC dan pembayaran](../apps/flutter/lib/loans.dart). Bunga diisi manual. Satu perintah mencatat dua sisi transfer pokok dan, jika ada, pengeluaran bunga. Rencana tidak memotong saldo. Belum ada pembatalan cicilan utuh setelah disimpan dan baris bunga masih bisa diedit sendiri.
+- [Uji API lokal](../apps/flutter/tool/loans_test.dart) memeriksa dua pengguna, rencana usang, kategori salah, pengiriman serentak, pemulihan, pembatalan sebelum pencatatan dan pelunasan. Sebanyak 53 tes Flutter termasuk lima berkas integrasi lokal lulus. [Uji input](../apps/flutter/test/loan_simulation_test.dart) diulang setelah perbaikan pemisah ribuan. Analisis Flutter, typecheck backend, 64 tes unit pinjaman, 51 tes kompatibilitas Expo dan alur API lama lulus.
+- Lanjutkan koreksi cicilan sebagai satu kesatuan dan uji pemulihan setelah proses Android dimatikan. APK standar hanya membuka buku lokal. Mode server memerlukan origin HTTPS tepercaya. Belum ada hasil fisik Moto G45 atau rilis publik.
+
+## Arsip · Flutter, tagihan berulang
 
 Lanjutan [bd4c8ac10](https://github.com/man612/Kasana/commit/bd4c8ac10303728d4eb88b920e72945aeb8e443b) di `product/flutter-indonesia`. Gunakan akun sintetis di **Buku server → Rencana, aset dan pengaturan → Tagihan**. [Panduan](../apps/flutter/README.md) dan [daftar migrasi](FLUTTER-PARITAS.md).
 

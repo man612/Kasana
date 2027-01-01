@@ -297,6 +297,9 @@ class ReviewedQueue {
             ids.toSet().length != ids.length ||
             (expected == 'import' && ids.length != (payload as List).length) ||
             (expected == 'post' && ids.length != 1) ||
+            (expected == 'installment' && ids.length != 3) ||
+            (expected == 'loanPlan' &&
+                (ids.length != 1 || ids.single != source)) ||
             (const {
                   'edit',
                   'confirm',

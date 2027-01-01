@@ -106,9 +106,19 @@ class ServerBook {
     String? second,
   }) {
     final key = const Uuid().v4();
-    if (!usable.any((a) => a['id'] == source) ||
+    bool accepts(String id, {required bool loan}) => loan
+        ? accounts.any(
+            (a) =>
+                a['id'] == id &&
+                a['type'] == 'system' &&
+                a['accountCategory'] == 'loan',
+          )
+        : usable.any((a) => a['id'] == id);
+    if (!accepts(source, loan: operation == 'loanPlan') ||
+        (operation == 'installment' && second == null) ||
         (second != null &&
-            (source == second || !usable.any((a) => a['id'] == second))) ||
+            (source == second ||
+                !accepts(second, loan: operation == 'installment'))) ||
         (row != null &&
             (row['accountId'] != source ||
                 row['reviewVersion'] == null ||

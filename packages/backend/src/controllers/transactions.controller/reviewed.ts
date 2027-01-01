@@ -72,6 +72,22 @@ const body = z.discriminatedUnion('operation', [
       .min(1)
       .max(20),
   }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('loanPlan'),
+    payload: z.strictObject({ before: rupiah.nonnegative().nullable(), after: rupiah.positive().nullable() }),
+  }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('installment'),
+    payload: z.strictObject({
+      principal: rupiah.positive(),
+      interest: rupiah.positive(),
+      categoryId: uuid,
+      note: z.string().trim().min(1).max(990),
+      time: z.string().datetime(),
+    }),
+  }),
   z.strictObject({ ...review, operation: z.literal('post'), payload: createTransactionBodySchema }),
   z.strictObject({
     ...review,

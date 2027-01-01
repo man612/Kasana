@@ -60,12 +60,13 @@ extension _Resources on _ServerPageState {
         return;
       }
       final items = rowsOf(data is Json ? data['data'] : data).where(
-        (row) =>
-            kind != _Family.bills ||
-            (row['userId'] == api.owner.actor &&
-                row['isActive'] is bool &&
-                (row['expectedAmount'] == null ||
-                    row['expectedCurrencyCode'] == 'IDR')),
+        (row) => kind == _Family.debts
+            ? book.ownsLoan(row)
+            : kind != _Family.bills ||
+                  (row['userId'] == api.owner.actor &&
+                      row['isActive'] is bool &&
+                      (row['expectedAmount'] == null ||
+                          row['expectedCurrencyCode'] == 'IDR')),
       );
       final selected = await sheet<Json>(
         context,
@@ -114,9 +115,7 @@ extension _Resources on _ServerPageState {
       final path = '${kind.path}/${selected['id']}';
       switch (kind) {
         case _Family.debts:
-          if (rupiah(selected['currentBalance']) < 0) {
-            await compose(loan: selected);
-          }
+          await showLoan(selected['id']);
         case _Family.bills:
           if (selected['isActive'] == true) {
             await bill(selected);
@@ -221,9 +220,12 @@ extension _Resources on _ServerPageState {
     );
     if (v == null || !mounted) return;
     final amount = int.tryParse(v['amount'] ?? '');
-    final rate = double.tryParse((v['rate'] ?? '0').replaceAll(',', '.'));
-    if (rate == null || !rate.isFinite || rate < 0 || rate > 100) {
-      return warn('Periksa suku bunga.');
+    final rate = annualRate(v['rate'] ?? '0');
+    if (rate == null) {
+      return warn('Isi bunga tahunan antara 0 dan 99,9999%.');
+    }
+    if (kind == _Family.debts && int.parse(v['term']!) > 1200) {
+      return warn('Jangka waktu maksimal 1.200 bulan.');
     }
     final date = v['date'];
     if (date != null) {
@@ -243,7 +245,7 @@ extension _Resources on _ServerPageState {
           'loanType': 'personal',
           'originalPrincipal': amount,
           'initialBalance': amount,
-          'interestRate': rate,
+          'interestRate': rate / 10000,
           'termMonths': int.parse(v['term']!),
           'startDate': date,
         },

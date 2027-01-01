@@ -184,7 +184,7 @@ extension _Transactions on _ServerPageState {
     }
   }
 
-  Future<void> compose({Json? refund, Json? loan}) async {
+  Future<void> compose({Json? refund}) async {
     if (sources.isEmpty) return addAccount();
     final kinds = [
       'Pengeluaran',
@@ -196,8 +196,6 @@ extension _Transactions on _ServerPageState {
     ];
     final choice = refund != null
         ? 'Refund'
-        : loan != null
-        ? 'Bayar pokok'
         : await options(
             context,
             'Catat di server',
@@ -206,7 +204,7 @@ extension _Transactions on _ServerPageState {
           ).then((i) => i == null ? null : kinds[i]);
     if (!mounted || choice == null) return;
     if (choice == 'Impor mutasi') return importRows();
-    final transfer = choice == 'Transfer' || loan != null;
+    final transfer = choice == 'Transfer';
     final split = choice == 'Dua sumber';
     final planned = choice.startsWith('Rencana');
     final income =
@@ -214,70 +212,59 @@ extension _Transactions on _ServerPageState {
     final category = book.categories
         .where((c) => c['key'] == (income ? 'income' : 'food'))
         .firstOrNull;
-    final values = await _form(
-      context,
-      choice,
-      {
-        'amount': _Field(
-          'Nominal total (Rp)',
-          numeric: true,
-          initial: refund?['amount']?.toString() ?? '',
+    final values = await _form(context, choice, {
+      'amount': _Field(
+        'Nominal total (Rp)',
+        numeric: true,
+        initial: refund?['amount']?.toString() ?? '',
+      ),
+      if (planned)
+        'day': _Field(
+          'Tanggal (YYYY-MM-DD)',
+          initial: dayOf(book.now.add(const Duration(days: 1))),
         ),
-        if (planned)
-          'day': _Field(
-            'Tanggal (YYYY-MM-DD)',
-            initial: dayOf(book.now.add(const Duration(days: 1))),
-          ),
-        if (refund == null)
-          'from': _Field(
-            'Rekening',
-            choices: sources,
-            initial: sources.containsKey(bank) ? bank! : '',
-          ),
-        if ((transfer && loan == null) || split)
-          'to': _Field(
-            split ? 'Sumber kedua' : 'Tujuan',
-            choices: sources,
-            initial: sources.keys.last,
-          ),
-        if (split)
-          'split': const _Field('Bagian sumber kedua (Rp)', numeric: true),
-        if (!transfer && refund == null)
-          'category': _Field(
-            'Kategori',
-            choices: labels,
-            initial: category?['id'] ?? '',
-          ),
-        if (!transfer)
-          'method': const _Field(
-            'Pembayaran',
-            choices: {
-              'qris': 'QRIS',
-              'cash': 'Tunai',
-              'bankTransfer': 'Transfer bank',
-              'debitCard': 'Debit',
-              'creditCard': 'Kredit',
-              'eWallet': 'E-wallet',
-            },
-          ),
-        'note': _Field(
-          'Catatan',
-          initial: refund != null
-              ? 'Refund ${refund['note'] ?? ''}'
-              : loan != null
-              ? 'Cicilan ${loan['name']}'
-              : '',
-          optional: true,
+      if (refund == null)
+        'from': _Field(
+          'Rekening',
+          choices: sources,
+          initial: sources.containsKey(bank) ? bank! : '',
         ),
-      },
-      hint: loan != null
-          ? '${loan['name']} · Sisa ${rp(-rupiah(loan['currentBalance']))}'
-          : null,
-    );
+      if (transfer || split)
+        'to': _Field(
+          split ? 'Sumber kedua' : 'Tujuan',
+          choices: sources,
+          initial: sources.keys.last,
+        ),
+      if (split)
+        'split': const _Field('Bagian sumber kedua (Rp)', numeric: true),
+      if (!transfer && refund == null)
+        'category': _Field(
+          'Kategori',
+          choices: labels,
+          initial: category?['id'] ?? '',
+        ),
+      if (!transfer)
+        'method': const _Field(
+          'Pembayaran',
+          choices: {
+            'qris': 'QRIS',
+            'cash': 'Tunai',
+            'bankTransfer': 'Transfer bank',
+            'debitCard': 'Debit',
+            'creditCard': 'Kredit',
+            'eWallet': 'E-wallet',
+          },
+        ),
+      'note': _Field(
+        'Catatan',
+        initial: refund != null ? 'Refund ${refund['note'] ?? ''}' : '',
+        optional: true,
+      ),
+    });
     if (!mounted || values == null) return;
     try {
       final source = (refund?['accountId'] ?? values['from']) as String;
-      final target = (loan?['id'] ?? values['to']) as String?;
+      final target = values['to'];
       final delta = int.parse(values['amount']!) * (income ? 1 : -1);
       final portion = int.parse(values['split'] ?? '0');
       final day = planned

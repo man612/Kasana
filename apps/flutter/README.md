@@ -55,6 +55,16 @@ Secara bawaan tombol server tidak muncul dan aplikasi tetap lokal. Untuk penguji
 - Perintah transaksi masuk antrean sebelum pengiriman. Gunakan Coba lagi dengan UUID tetap atau Minta pembatalan untuk memeriksa hasil di server. Perintah yang sudah dicatat tetap ada di jurnal. Perubahan saldo mengikuti pembacaan server. Pembuatan entitas, pembayaran tagihan dan pemulihan sampah memakai endpoint tersendiri tanpa antrean. Muat ulang jika koneksi terputus sebelum mencoba lagi.
 - **Rencana, aset dan pengaturan** memuat tagihan, pinjaman, kendaraan, target, portofolio, kekayaan bersih, kategori, tag, anggaran dan sampah. Lihat [batas tiap alur](../../docs/FLUTTER-PARITAS.md). Tidak ada replikasi otomatis atau impor data Expo.
 
+### Pinjaman dan cicilan
+
+**Analisis → Simulasi pinjaman** tersedia di buku lokal saat nominal terlihat. Isi sisa pokok, bunga tahunan (0 sampai 99,9999%), cicilan bulanan dan tambahan opsional. [Kalkulator](lib/data/loan_projection.dart) menghitung bunga dari sisa pokok sebelum pembayaran di akhir bulan. Bunga dibulatkan ke rupiah terdekat tiap bulan, setengah rupiah ke atas. Geser bulan untuk memeriksa pembagian cicilan hingga pembayaran terakhir. Jika pembayaran tidak menutup bunga atau pokok masih tersisa setelah 1.200 bulan, aplikasi memberi peringatan. Simulasi tidak mencakup biaya lain, tidak menghubungi server dan hilang ketika ditutup. [Uji simulasi](test/loan_simulation_test.dart).
+
+Di **Buku server → Rencana, aset dan pengaturan → Pinjaman**, buka pinjaman pribadi IDR milik sendiri untuk melihat kemajuan, proyeksi dan saldo penutupan tiap hari perubahan pokok (UTC). **Atur cicilan bulanan** menyimpan rencana tanpa memotong saldo. Kosongkan untuk menghapusnya. Proyeksi server membulatkan ke sen sebelum ditampilkan dalam rupiah sehingga hasil bisa sedikit berbeda dari simulasi lokal.
+
+- **Catat cicilan** meminta total dan bagian bunga sesuai rincian pembayaran uji. Contoh Rp21.000 dengan bunga Rp1.000 mengurangi pokok Rp20.000. Periksa kategori bunga, saldo rekening dan sisa pokok sebelum menyimpan. Tidak ada pengiriman uang.
+- [Antrean](lib/data/loans.dart) memakai UUID yang sama saat mencoba lagi. [Server](../../packages/backend/src/services/transactions/reviewed-command.ts) mencatat pasangan transfer pokok dan pengeluaran bunga dalam satu transaksi basis data. Jika bunga kosong atau nol, hanya pasangan transfer yang dibuat. Rencana usang dan pembayaran pokok berlebih ditolak.
+- [Uji API](tool/loans_test.dart) mencakup permintaan bersamaan, pembatalan sebelum pencatatan, pemulihan antrean, kegagalan kategori dan pelunasan. Belum ada pembatalan satu cicilan utuh setelah tersimpan. Baris bunga masih dapat diubah secara terpisah di jurnal.
+
 ### Tagihan berulang
 
 Di **Buku server → Rencana, aset dan pengaturan → Tagihan**, pilih **Tambah** untuk membuat jadwal mingguan, dua mingguan, bulanan, tiga bulanan, enam bulanan atau tahunan. Jadwal mengikuti tanggal dari server. Buka tagihan untuk melihat jatuh tempo, rekening dan nominal. **Riwayat periode** memuat enam periode per halaman. Tagihan nonaktif langsung membuka riwayat.
@@ -98,6 +108,6 @@ Di **Rencana, aset dan pengaturan**, [menu tambahan](lib/organizer.dart) meminta
 
 ### Uji integrasi terisolasi
 
-Dari root dengan dependensi npm terpasang dan Docker siap, jalankan `bash scripts/mobile-dev.sh`. Setelah API lokal siap, jalankan `flutter test --concurrency=2 test tool/server_test.dart tool/bridge_test.dart tool/organizer_test.dart tool/bills_test.dart` dari apps/flutter. Adaptor khusus tes mengarahkan permintaan sintetis ke 127.0.0.1:8090 dengan origin pengembangan, memeriksa pengalihan dinonaktifkan dan menggunakan memori untuk brankas. Tes ini tidak menguji TLS, Android Keystore atau pematian proses OS. Uji tanpa server tetap menggunakan `flutter test`.
+Dari root dengan dependensi npm terpasang dan Docker siap, jalankan `bash scripts/mobile-dev.sh`. Setelah API lokal siap, jalankan `flutter test --concurrency=2 test tool/server_test.dart tool/bridge_test.dart tool/organizer_test.dart tool/bills_test.dart tool/loans_test.dart` dari apps/flutter. Adaptor khusus tes mengarahkan permintaan sintetis ke 127.0.0.1:8090 dengan origin pengembangan, memeriksa pengalihan dinonaktifkan dan menggunakan memori untuk brankas. Tes ini tidak menguji TLS, Android Keystore atau pematian proses OS. Uji tanpa server tetap menggunakan `flutter test`.
 
 Jalankan `bash tool/evidence.sh /tmp/lajur-bukti-baru` untuk membuat ulang [bukti](../../docs/review-flutter-indonesia/README.md) dari tes dengan data sintetis. Gunakan direktori baru.

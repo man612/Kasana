@@ -18,6 +18,7 @@ import 'data/session.dart';
 import 'pipit.dart';
 import 'server.dart';
 import 'insights.dart';
+import 'loan_simulation.dart';
 
 export 'components.dart';
 
@@ -895,6 +896,15 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
                                           Categories(book, private, month),
                                           if (!private) ...[
                                             Comparison(book, month),
+                                            LajurAction(
+                                              'Simulasi pinjaman',
+                                              () => sheet<void>(
+                                                context,
+                                                'Simulasi pinjaman',
+                                                (_) => [const LoanSimulation()],
+                                              ),
+                                            ),
+                                            gap(12),
                                             LajurAction(
                                               'Simulasi investasi',
                                               () => sheet<void>(

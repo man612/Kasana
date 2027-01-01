@@ -1,7 +1,7 @@
 import {
   TRANSACTION_TRASH_RETENTION_DAYS,
-  type ACCOUNT_CATEGORIES,
-  type PAYMENT_TYPES,
+  ACCOUNT_CATEGORIES,
+  PAYMENT_TYPES,
   isDedicatedFlowAccountCategory,
   ACCOUNT_TYPES,
   TRANSACTION_TRANSFER_NATURE,
@@ -10,6 +10,7 @@ import {
 import { Money } from '@common/types/money';
 import { ConflictError, NotFoundError } from '@js/errors';
 import Accounts from '@models/accounts.model';
+import LoanDetails from '@models/loan-details.model';
 import Tags from '@models/tags.model';
 import TransactionTags from '@models/transaction-tags.model';
 import { findTransactions } from '@models/transactions-query';
@@ -18,6 +19,8 @@ import { deserializeCreateTransaction } from '@root/serializers';
 import { updateAccount } from '@services/accounts.service';
 import { adjustAccountBalance } from '@services/accounts/balance-adjustment';
 import { withTransaction } from '@services/common/with-transaction';
+import { isOnOrAfterAnchorDay } from '@services/loans/anchor-day';
+import { updateLoan } from '@services/loans/update-loan.service';
 import { addTransactionsToTag, removeTransactionsFromTag } from '@services/tags/transaction-tags';
 import { addDays } from 'date-fns';
 import { createHash } from 'node:crypto';
@@ -42,6 +45,7 @@ type Reviewed = {
 };
 export type BookCommand = Reviewed &
   (
+    | { operation: 'loanPlan'; payload: { before: number | null; after: number | null } }
     | { operation: 'configure'; payload: { before: Settings; after: Settings } }
     | { operation: 'tags'; payload: { tag: string; name: string; add: boolean; prior: string[][] } }
     | { operation: 'edit'; payload: { note: string; amount?: number; secondAmount?: number } }
@@ -50,6 +54,10 @@ export type BookCommand = Reviewed &
     | {
         operation: 'import';
         payload: { reference: string; time: string; note: string; categoryId: string; delta: number }[];
+      }
+    | {
+        operation: 'installment';
+        payload: { principal: number; interest: number; categoryId: string; note: string; time: string };
       }
     | { operation: 'post'; payload: Parameters<typeof deserializeCreateTransaction>[0] }
     | { operation: 'adjust'; payload: { targetBalance: number; note?: string; time?: string } }
@@ -350,6 +358,103 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       const actual = saved.filter((link) => link.transactionId === id);
       if (!next || next.size !== actual.length || actual.some((link) => !next.has(link.tagId))) throw conflict();
     });
+  } else if (input.operation === 'loanPlan') {
+    const { before, after } = input.payload;
+    if (
+      !accountId ||
+      ids.length !== 1 ||
+      keys.length ||
+      accounts[0]?.accountCategory !== ACCOUNT_CATEGORIES.loan ||
+      accounts[0].currentBalance.toNumber() >= 0 ||
+      before === after
+    )
+      throw conflict();
+    const details = await LoanDetails.findOne({ where: { accountId, userId: actor }, lock: true });
+    if (!details || (details.plannedPayment?.toNumber() ?? null) !== before) throw conflict();
+    const updated = await updateLoan({
+      accountId,
+      userId: actor,
+      plannedPayment: after === null ? null : Money.fromDecimal(after),
+    });
+    if ((updated.plannedPayment?.toNumber() ?? null) !== after) throw conflict();
+    result = [accountId];
+  } else if (input.operation === 'installment') {
+    // The principal is a paired loan transfer. Only interest is spending.
+    // Both writes share this reservation, the locked balances and the final balance checks.
+    const { principal, interest, categoryId, note } = input.payload;
+    const time = new Date(input.payload.time);
+    const source = accounts.find((a) => a.id === accountId);
+    const loan = accounts.find((a) => a.id === ids[1]);
+    if (
+      keys.length ||
+      ids.length !== 2 ||
+      !source ||
+      !loan ||
+      isDedicatedFlowAccountCategory(source.accountCategory) ||
+      source.accountCategory === ACCOUNT_CATEGORIES.investment ||
+      loan.accountCategory !== ACCOUNT_CATEGORIES.loan ||
+      !Number.isSafeInteger(principal) ||
+      !Number.isSafeInteger(interest) ||
+      principal <= 0 ||
+      interest <= 0 ||
+      principal + interest > 999_999_999_999 ||
+      loan.currentBalance.toNumber() + principal > 0 ||
+      !Number.isFinite(time.getTime()) ||
+      time.getTime() > Date.now()
+    )
+      throw conflict();
+    const details = await LoanDetails.findOne({ where: { accountId: loan.id, userId: actor }, lock: true });
+    if (!details || !isOnOrAfterAnchorDay({ time, anchorDate: details.balanceAnchorDate })) throw conflict();
+    shift(source.id, -(principal + interest));
+    shift(loan.id, principal);
+    const common = {
+      userId: actor,
+      accountId: source.id,
+      time,
+      paymentType: PAYMENT_TYPES.bankTransfer,
+      transactionType: TRANSACTION_TYPES.expense,
+    };
+    const amount = Money.fromDecimal(principal);
+    const [debit, credit] = await createTransaction({
+      ...common,
+      note,
+      amount,
+      destinationAccountId: loan.id,
+      destinationAmount: amount,
+      transferNature: TRANSACTION_TRANSFER_NATURE.transfer_to_loan,
+    });
+    if (
+      !credit ||
+      !debit.transferId ||
+      debit.transferId !== credit.transferId ||
+      debit.accountId !== source.id ||
+      credit.accountId !== loan.id ||
+      debit.transferNature !== TRANSACTION_TRANSFER_NATURE.transfer_to_loan ||
+      credit.transferNature !== TRANSACTION_TRANSFER_NATURE.transfer_to_loan ||
+      debit.transactionType !== TRANSACTION_TYPES.expense ||
+      credit.transactionType !== TRANSACTION_TYPES.income ||
+      debit.amount.toNumber() !== principal ||
+      credit.amount.toNumber() !== principal
+    )
+      throw conflict();
+    const [expense, twin] = await createTransaction({
+      ...common,
+      note: `Bunga · ${note}`,
+      amount: Money.fromDecimal(interest),
+      categoryId,
+      categoryIdIsExplicit: true,
+      transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+    });
+    if (
+      twin ||
+      expense.accountId !== source.id ||
+      expense.categoryId !== categoryId ||
+      expense.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer ||
+      expense.transactionType !== TRANSACTION_TYPES.expense ||
+      expense.amount.toNumber() !== interest
+    )
+      throw conflict();
+    result = [debit.id, credit.id, expense.id];
   } else if (input.operation === 'import') {
     if (ids.length !== 1 || !accountId || keys.length || !input.payload.length || input.payload.length > 20)
       throw conflict();
