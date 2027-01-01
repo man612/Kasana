@@ -88,8 +88,14 @@ Future<int?> options(
 );
 
 class EntrySheet extends StatefulWidget {
-  const EntrySheet({super.key, required this.book, required this.initialBank});
+  const EntrySheet({
+    super.key,
+    required this.book,
+    required this.initialBank,
+    required this.showPipit,
+  });
   final int initialBank;
+  final bool showPipit;
   final Book book;
   @override
   State<EntrySheet> createState() => _EntrySheetState();
@@ -100,6 +106,7 @@ class _EntrySheetState extends State<EntrySheet> {
   int type = 0, category = 0, method = 0;
   final note = TextEditingController(), input = TextEditingController();
   bool review = false;
+  int impulses = 0;
   final modes = ['Keluar', 'Masuk', 'Transfer'];
   final methods = ['QRIS', 'Debit', 'Transfer bank'];
   int get n => int.tryParse(input.text.replaceAll('.', '')) ?? 0;
@@ -210,53 +217,80 @@ class _EntrySheetState extends State<EntrySheet> {
       ),
       gap(12),
       Container(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 12),
-        decoration: fill(panel),
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+        decoration: fill(blue),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            txt('Nominal', 12, muted),
-            Row(
-              children: [
-                txt('Rp', 17, corn, 650),
-                gap(7),
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('amount'),
-                    controller: input,
-                    onChanged: (_) => setState(() {}),
-                    keyboardType: TextInputType.number,
-                    textInputAction: TextInputAction.done,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(12),
-                      TextInputFormatter.withFunction((old, v) {
-                        if (v.text.isEmpty) return v;
-                        final label = amount(int.parse(v.text));
-                        return TextEditingValue(
-                          text: label,
-                          selection: TextSelection.collapsed(
-                            offset: label.length,
-                          ),
-                        );
-                      }),
+            SizedBox(
+              height: widget.showPipit ? 61 : 34,
+              child: Row(
+                children: [
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (widget.showPipit) txt('Nominal', 12, white, 620),
+                      gap(2),
+                      txt('18 Jan 2027 · WIB', 12, white),
                     ],
-                    style: face(24, w: 620),
-                    decoration: const InputDecoration(
-                      hintText: '0',
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
+                  ),
+                  const Spacer(),
+                  if (widget.showPipit)
+                    SizedBox(
+                      width: 84,
+                      height: 61,
+                      child: Pipit(
+                        cue: impulses > 0 ? Cue.edit : Cue.peek,
+                        event: impulses,
+                        direction: impulses.isOdd ? -1 : 1,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Container(
+              decoration: fill(white, 26),
+              padding: const EdgeInsets.symmetric(horizontal: 15),
+              child: Row(
+                children: [
+                  txt('Rp', 16, blue, 670),
+                  gap(7),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('amount'),
+                      controller: input,
+                      onChanged: (_) => setState(() {
+                        impulses++;
+                      }),
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.done,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(12),
+                        TextInputFormatter.withFunction((old, v) {
+                          if (v.text.isEmpty) return v;
+                          final label = amount(int.parse(v.text));
+                          return TextEditingValue(
+                            text: label,
+                            selection: TextSelection.collapsed(
+                              offset: label.length,
+                            ),
+                          );
+                        }),
+                      ],
+                      style: face(23, c: bg, w: 680),
+                      cursorColor: blue,
+                      decoration: const InputDecoration(
+                        hintText: '0',
+                        hintStyle: TextStyle(color: Color(0xff535861)),
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                const Icon(LucideIcons.calendar_days, color: muted, size: 14),
-                gap(7),
-                txt('18 Januari 2027  ·  WIB', 12, muted),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -332,7 +366,14 @@ class _EntrySheetState extends State<EntrySheet> {
         children: [
           Row(
             children: [
-              disc(symbols[kind], ink: tones[kind], size: 40),
+              if (widget.showPipit)
+                SizedBox(
+                  width: 62,
+                  height: 50,
+                  child: Pipit(cue: Cue.review, event: impulses),
+                )
+              else
+                disc(symbols[kind], ink: tones[kind], size: 40),
               gap(10),
               Expanded(
                 child: txt(

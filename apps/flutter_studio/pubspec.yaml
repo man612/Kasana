@@ -10,17 +10,21 @@ dependencies:
     sdk: flutter
   material_ui: 1.14.0
   flutter_lucide: 1.98.0
+  rive: 0.14.7
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
+  shaders:
+    - shaders/tide.frag
   assets:
     - assets/paspor_blue.webp
     - assets/mandiri_1.webp
     - assets/OFL.txt
     - assets/wallet_face.png
+    - assets/pipit.riv
     - assets/wallet_back.png
   fonts:
     - family: Inter

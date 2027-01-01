@@ -7,10 +7,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lajur_studio/main.dart';
 import 'package:lajur_studio/book.dart';
+import 'package:lajur_studio/pipit.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  tearDownAll(StudioArt.dispose);
   setUpAll(() async {
+    await StudioArt.load();
     for (final (font, src) in [
       ('Inter', 'assets/Inter.ttf'),
       (
@@ -101,7 +104,7 @@ void main() {
           if (artwork.contains(asset)) {
             for (final n in [
               66.0,
-              (width - (width == 320 ? 24 : 32)) * .48 * .74,
+              (width - (width == 320 ? 24 : 32)) * .43 * .74,
             ]) {
               await precacheImage(
                 ResizeImage(AssetImage(asset), width: (n * 1.35).round()),
@@ -118,7 +121,13 @@ void main() {
       await tester.pumpAndSettle();
       await capture('home');
       expect(find.text('Rp7.448.000'), findsOneWidget);
-      await play(16);
+      await play(12);
+      await tester.tap(by('pipit'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 340));
+      await capture('wave');
+      await play(21);
+      await tester.pumpAndSettle();
       final card = await tester.startGesture(tester.getCenter(by('next-card')));
       for (var i = 0; i < 9; i++) {
         await card.moveBy(const Offset(-9, 0));

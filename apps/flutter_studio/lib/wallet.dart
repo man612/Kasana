@@ -181,7 +181,7 @@ class _WalletViewState extends State<WalletView> with TickerProviderStateMixin {
       builder: (c, box) {
         final w = box.maxWidth;
         final small = w < 335;
-        final s = math.min(186.0, w * .48);
+        final s = math.min(186.0, w * .43);
         return GestureDetector(
           onHorizontalDragUpdate: hidden
               ? null
@@ -205,7 +205,7 @@ class _WalletViewState extends State<WalletView> with TickerProviderStateMixin {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    txt('Saldo gabungan', 12, muted, 510),
+                    txt('Saldo gabungan', 12, white, 510),
                     gap(3),
                     figure(overall, small ? 23 : 26),
                     gap(small ? 12 : 17),
@@ -214,7 +214,7 @@ class _WalletViewState extends State<WalletView> with TickerProviderStateMixin {
                       widget.open,
                       Container(
                         padding: const EdgeInsets.fromLTRB(13, 9, 8, 9),
-                        decoration: fill(panel, 18),
+                        decoration: fill(const Color(0xff192868), 18),
                         child: Row(
                           children: [
                             Expanded(
@@ -230,7 +230,7 @@ class _WalletViewState extends State<WalletView> with TickerProviderStateMixin {
                                   key: ValueKey(bank),
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    txt(bank, 12, muted),
+                                    txt(bank, 12, const Color(0xffdee7ff)),
                                     gap(2),
                                     figure(balance, 14),
                                   ],

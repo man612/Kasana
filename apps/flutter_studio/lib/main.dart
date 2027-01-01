@@ -6,11 +6,16 @@ import 'package:flutter/physics.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import 'book.dart';
+import 'pipit.dart';
 part 'wallet.dart';
 part 'reports.dart';
 part 'entry.dart';
 
-void main() => runApp(const LajurStudio());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await StudioArt.load();
+  runApp(const LajurStudio());
+}
 
 const bg = Color(0xff101010),
     panel = Color(0xff1d1d1d),
@@ -161,7 +166,9 @@ class Studio extends StatefulWidget {
 
 class _StudioState extends State<Studio> {
   final book = Book();
-  int saved = 0;
+  int saved = 0, event = 0;
+  Cue cue = Cue.peek;
+  bool showPipit = true;
   final pages = PageController();
   int tab = 0, bank = 0, month = today, filter = 0;
   bool private = false, activityFirst = false, walletShown = true;
@@ -182,7 +189,11 @@ class _StudioState extends State<Studio> {
     }
   }
 
-  void choose(int i) => setState(() => bank = i);
+  void choose(int i) => setState(() {
+    bank = i;
+    cue = Cue.switchCard;
+    event++;
+  });
   void selectMonth(int i) => setState(() => month = i);
   String show(int value) => private ? '••••••' : rp(value);
   Future<void> compose() async {
@@ -210,12 +221,15 @@ class _StudioState extends State<Studio> {
       useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => EntrySheet(book: book, initialBank: bank),
+      builder: (_) =>
+          EntrySheet(book: book, initialBank: bank, showPipit: showPipit),
     );
     if (result != null && mounted) {
       setState(() {
         book.lines.insert(0, result);
         saved++;
+        event++;
+        cue = Cue.saved;
         bank = result.bank;
         month = today;
       });
@@ -254,6 +268,11 @@ class _StudioState extends State<Studio> {
                   activityFirst,
                   () => activityFirst = !activityFirst,
                 ),
+                toggle(
+                  'Tampilkan Pipit',
+                  showPipit,
+                  () => showPipit = !showPipit,
+                ),
                 toggle('Sembunyikan saldo', private, () => private = !private),
               ],
             );
@@ -269,42 +288,55 @@ class _StudioState extends State<Studio> {
     );
   }
 
-  Widget header() => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 7, 10, 5),
-    child: Row(
-      children: [
-        if (tab == 0) ...[
-          Transform(
-            transform: Matrix4.skewX(-.38),
-            child: Row(
-              children: [
-                for (int i = 0; i < 2; i++)
-                  Container(
-                    width: 5,
-                    height: 16,
-                    margin: const EdgeInsets.only(right: 3),
-                    decoration: fill(i == 0 ? corn : white, 1),
-                  ),
-              ],
+  bool get heroVisible => tab == 0 && walletShown;
+  Widget header() => ColoredBox(
+    color: heroVisible ? blue : bg,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 7, 10, 5),
+      child: Row(
+        children: [
+          if (tab == 0) ...[
+            Transform(
+              transform: Matrix4.skewX(-.38),
+              child: Row(
+                children: [
+                  for (int i = 0; i < 2; i++)
+                    Container(
+                      width: 5,
+                      height: 16,
+                      margin: const EdgeInsets.only(right: 3),
+                      decoration: fill(i == 0 ? corn : white, 1),
+                    ),
+                ],
+              ),
             ),
+            gap(7),
+          ],
+          txt(tab == 0 ? 'Lajur.' : names[tab], 19, white, 720),
+          const Spacer(),
+          button(
+            private ? 'Tampilkan saldo' : 'Sembunyikan saldo',
+            () => setState(() {
+              private = !private;
+              cue = Cue.peek;
+            }),
+            disc(
+              private ? LucideIcons.eye_off : LucideIcons.eye,
+              base: heroVisible ? const Color(0xff2546bd) : raised,
+            ),
+            id: 'privacy',
           ),
-          gap(7),
+          button(
+            'Atur dasbor',
+            settings,
+            disc(
+              LucideIcons.sliders_horizontal,
+              base: heroVisible ? const Color(0xff2546bd) : raised,
+            ),
+            id: 'settings',
+          ),
         ],
-        txt(tab == 0 ? 'Lajur.' : names[tab], 19, white, 720),
-        const Spacer(),
-        button(
-          private ? 'Tampilkan saldo' : 'Sembunyikan saldo',
-          () => setState(() => private = !private),
-          disc(private ? LucideIcons.eye_off : LucideIcons.eye),
-          id: 'privacy',
-        ),
-        button(
-          'Atur dasbor',
-          settings,
-          disc(LucideIcons.sliders_horizontal),
-          id: 'settings',
-        ),
-      ],
+      ),
     ),
   );
   Widget home(double inset) {
@@ -321,21 +353,77 @@ class _StudioState extends State<Studio> {
       select: selectMonth,
       hidden: private,
     );
-    return scrolling(inset, [
-      if (walletShown)
-        WalletView(
-          book: book,
-          bank: bank,
-          select: choose,
-          hidden: private,
-          open: () => go(1),
-        )
-      else
-        group([txt('Saldo gabungan', 12, muted), figure(show(book.total), 23)]),
-      if (activityFirst) recent,
-      chart,
-      if (!activityFirst) recent,
-    ]);
+    final narrow = MediaQuery.sizeOf(context).width < 350;
+    final width = narrow ? 92.0 : 108.0;
+    Widget pad(Widget w) => Padding(
+      padding: EdgeInsets.symmetric(horizontal: inset),
+      child: w,
+    );
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 18),
+      children: [
+        if (walletShown)
+          Tide(
+            pulse: event,
+            child: Stack(
+              alignment: Alignment.bottomCenter,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    inset,
+                    0,
+                    inset,
+                    showPipit ? (narrow ? 53 : 60) : 27,
+                  ),
+                  child: WalletView(
+                    book: book,
+                    bank: bank,
+                    select: choose,
+                    hidden: private,
+                    open: () => go(1),
+                  ),
+                ),
+                if (showPipit)
+                  Positioned(
+                    bottom: -7,
+                    width: width,
+                    height: width * 224 / 252,
+                    child: Semantics(
+                      button: !private,
+                      label: private ? 'Pipit tidur' : 'Sapa Pipit',
+                      child: GestureDetector(
+                        key: const ValueKey('pipit'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: private
+                            ? null
+                            : () => setState(() {
+                                cue = Cue.saved;
+                                event++;
+                              }),
+                        child: Pipit(
+                          cue: private ? Cue.sleep : cue,
+                          event: event,
+                          direction: bank == 0 ? 1 : -1,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          )
+        else
+          pad(
+            group([
+              txt('Saldo gabungan', 12, muted),
+              figure(show(book.total), 23),
+            ]),
+          ),
+        gap(walletShown ? 1 : 12),
+        pad(activityFirst ? recent : chart),
+        gap(12),
+        pad(activityFirst ? chart : recent),
+      ],
+    );
   }
 
   Widget scrolling(double inset, List<Widget> children) => ListView.separated(
@@ -616,36 +704,46 @@ class _StudioState extends State<Studio> {
   Widget build(BuildContext context) {
     final inset = MediaQuery.sizeOf(context).width < 350 ? 12.0 : 16.0;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              children: [
-                header(),
-                Expanded(
-                  child: PageView.builder(
-                    controller: pages,
-                    itemCount: 4,
-                    onPageChanged: (i) => setState(() => tab = i),
-                    itemBuilder: (_, i) => switch (i) {
-                      0 => home(inset),
-                      1 => accounts(inset),
-                      2 => journal(inset),
-                      _ => scrolling(inset, [
-                        FlowCard(
-                          book: book,
-                          month: month,
-                          select: selectMonth,
-                          hidden: private,
+      body: ColoredBox(
+        color: heroVisible ? blue : bg,
+        child: SafeArea(
+          bottom: false,
+          child: ColoredBox(
+            color: bg,
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Column(
+                    children: [
+                      header(),
+                      Expanded(
+                        child: PageView.builder(
+                          controller: pages,
+                          itemCount: 4,
+                          onPageChanged: (i) => setState(() => tab = i),
+                          itemBuilder: (_, i) => switch (i) {
+                            0 => home(inset),
+                            1 => accounts(inset),
+                            2 => journal(inset),
+                            _ => scrolling(inset, [
+                              FlowCard(
+                                book: book,
+                                month: month,
+                                select: selectMonth,
+                                hidden: private,
+                              ),
+                              Categories(book, private),
+                            ]),
+                          },
                         ),
-                        Categories(book, private),
-                      ]),
-                    },
+                      ),
+                      Dock(tab, go, compose, saved),
+                    ],
                   ),
                 ),
-                Dock(tab, go, compose, saved),
-              ],
+              ),
             ),
           ),
         ),
