@@ -25,6 +25,21 @@ Modifikasi LAJUR berasal dari proyek MoneyMatter. AGPL-3.0-only sesuai LICENSE d
 - Sebelum Drift membaca buku lama, proses awal mengekspor SQLite versi 1 atau 2 ke file terenkripsi sementara. Salinan dibuka ulang, lalu integritas, jumlah baris, versi dan kunci asing diperiksa sebelum penggantian file pada direktori yang sama. Tidak ada klaim penghapusan fisik jejak data lama. [Tes host](test/protected_test.dart) memakai brankas memori. Lisensi [SQLCipher](assets/licenses/SQLCipher.txt) dan [OpenSSL](assets/licenses/OpenSSL.txt) menyertai build.
 - **Analisis** menampilkan perbandingan pemasukan dan pengeluaran dengan bulan sebelumnya menurut rekening, kategori atau pembayaran. Transfer internal dikeluarkan. **Simulasi investasi** menghitung setoran akhir bulan dan target biaya hidup. Angka simulasi tidak ditulis ke buku. [Uji perhitungan](test/insights_test.dart).
 
+### Rencana lokal
+
+Buat rekening percobaan dan tampilkan nominal. Ketuk **ikon kalender** di sebelah ikon mata. [Rencana](lib/planner.dart) menyimpan data di buku lokal dan tidak membutuhkan login. Titik kuning menunjukkan ada periode yang perlu dikonfirmasi.
+
+- **Jadwal** menerima pengeluaran, pemasukan dan transfer sekali atau berulang setiap minggu, dua minggu, bulan, tiga bulan, enam bulan atau tahun. Pilih tanggal pertama mulai hari ini termasuk sampai sepuluh tahun ke depan. Setiap periode dihitung dari tanggal asal, misalnya 31 Januari → 29 Februari → 31 Maret 2028. Tanggal jatuh tempo mengikuti hari kalender di zona buku.
+- Saat jatuh tempo, pilih **Catat periode ini** dan periksa nominal aktual sebelum menyimpan. Pencatatan memakai waktu konfirmasi. Satu transaksi SQLite mencatat jurnal dan menutup periode. **Lewati periode** menutup satu periode tanpa mutasi. **Hentikan jadwal** mengakhiri seluruh jadwal tanpa menghapus riwayat. Detail menampilkan 24 periode terakhir. Tidak ada debit otomatis atau notifikasi sistem.
+- **Anggaran** mencakup lima bulan terakhir, bulan berjalan dan dua belas bulan mendatang. Atur tiga batas pengeluaran atau salin dari bulan sebelumnya setelah meninjau penggantian. Batas total dasbor tetap terpisah. Proyeksi hanya menghitung jadwal aktif yang belum dicatat atau dilewati dan jatuh tempo pada bulan terpilih. Transfer internal dikecualikan. Tidak ada pengurangan saldo oleh proyeksi.
+- **Target** menggabungkan persentase saldo positif beberapa rekening. Pembulatan ke bawah dilakukan per rekening. Total porsi lintas target dibatasi 100% per rekening. Dana tidak dikunci atau dipindahkan. Untuk mengubah atau melepas porsi, buka **Lihat porsi**.
+
+### Jurnal lokal
+
+- Ketuk transaksi untuk meninjau koreksi atau memindahkan ke sampah. Koreksi mempertahankan UUID dan menunjukkan saldo baru rekening yang terlibat. Dari **Jurnal → ⋯ → Sampah lokal**, pilih transaksi lalu konfirmasi pemulihan. Transfer dan kedua saldonya dipulihkan sekaligus. Tidak ada penghapusan permanen. Detail menampilkan sampai 30 perubahan lokal terakhir. Transaksi yang terkait jadwal atau sudah masuk proses penyalinan ke server dikunci dari tindakan lokal ini.
+- Gunakan pencarian untuk memilih kategori, metode, periode, rekening atau urutan. **Jurnal → ⋯** merangkum hasil dan menawarkan ekspor CSV ke papan klip setelah konfirmasi. Catatan dinonaktifkan secara bawaan. Nama rekening dan nominal ikut disalin. Papan klip dapat dibaca aplikasi lain.
+- [Skema 4](lib/data/planning_store.dart) menambahkan jadwal, hasil periode, target, porsi, sampah dan riwayat. Tautan lama tetap ada. Migrasi satu arah. Jangan memasang APK lama pada buku yang sudah diperbarui. [Uji SQLCipher](test/planning_test.dart) menggunakan brankas sintetis. [Uji tampilan](test/planner_widget_test.dart) mencakup 320 dan 393 dp.
+
 ## Pertimbangan pustaka
 
 Cuplikan pub.dev pada 1 Januari 2027 waktu lingkungan uji. Kolom unduhan adalah downloadCount30Days dari API publik saat pemeriksaan. Angka ini berubah, mencakup unduhan otomatis dan tidak mengukur pengguna unik atau pertumbuhan.

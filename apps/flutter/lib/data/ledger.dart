@@ -5,12 +5,14 @@ import 'package:drift/native.dart';
 
 import '../book.dart';
 
+part 'planning_store.dart';
+
 /// One local book per sandbox. Session credentials stay in secure storage.
 class Ledger extends GeneratedDatabase {
   Ledger(super.executor);
   Ledger.open(File file) : super(NativeDatabase.createInBackground(file));
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
   Future<void> _corrections() async {
     // Old copies have no verified remote account. Never infer it from a name.
     await customStatement('ALTER TABLE links ADD COLUMN source TEXT');
@@ -45,9 +47,10 @@ class Ledger extends GeneratedDatabase {
       );
       await _links();
       await _corrections();
+      await _planningTables();
     },
     onUpgrade: (_, from, to) async {
-      if (from < 1 || from > 2 || to != 3) {
+      if (from < 1 || from > 3 || to != 4) {
         throw StateError('Versi buku belum didukung');
       }
       if (from == 1) {
@@ -55,7 +58,8 @@ class Ledger extends GeneratedDatabase {
         await customStatement('CREATE INDEX journal_time ON journal(instant)');
         await _links();
       }
-      await _corrections();
+      if (from < 3) await _corrections();
+      await _planningTables();
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys=ON'),
   );
@@ -75,17 +79,10 @@ class Ledger extends GeneratedDatabase {
     if (n != 1) throw StateError('Rekening tidak ditemukan');
   }
 
-  Future<void> record(Line e) =>
-      customStatement('INSERT INTO journal VALUES (?,?,?,?,?,?,?,?)', [
-        e.id,
-        e.title,
-        e.value,
-        e.category,
-        e.bank,
-        e.destination,
-        e.at.microsecondsSinceEpoch,
-        e.via,
-      ]);
+  Future<void> record(Line e) => customStatement(
+    'INSERT INTO journal VALUES (?,?,?,?,?,?,?,?)',
+    _fields(e),
+  );
   // Links stay inside the encrypted ledger. A book is paired to one owner
   // on the first approved copy. No account names or list offsets are remote IDs.
   Future<void> _checkScope(String scope) async {
@@ -111,8 +108,13 @@ class Ledger extends GeneratedDatabase {
     String id,
     String attempt, {
     String? source,
+    Line? expected,
   }) => transaction(() async {
     await _checkScope(scope);
+    if (expected != null) {
+      if (expected.id != id) throw StateError('Transaksi tidak sesuai');
+      await _unchanged(expected);
+    }
     await customStatement(
       'INSERT INTO links(uuid,scope,attempt,source) VALUES(?,?,?,?) ON CONFLICT(uuid) DO NOTHING',
       [id, scope, attempt, source],
@@ -250,7 +252,12 @@ class Ledger extends GeneratedDatabase {
     // Keep all projections consistent in a single read transaction. Bound
     // the native result sets while materializing the immutable book.
     const size = 400;
-    final lines = <Line>[];
+    final lines = <Line>[], trash = <Line>[];
+    final discarded = {
+      for (final r in await customSelect('SELECT uuid FROM discarded').get())
+        r.read<String>('uuid'),
+    };
+    int? lastInstant;
     int? cursor;
     while (true) {
       final page = await customSelect(
@@ -259,26 +266,14 @@ class Ledger extends GeneratedDatabase {
         'ORDER BY instant DESC, rowid DESC LIMIT $size',
         variables: cursor == null
             ? []
-            : [
-                Variable.withInt(lines.last.at.microsecondsSinceEpoch),
-                Variable.withInt(cursor),
-              ],
+            : [Variable.withInt(lastInstant!), Variable.withInt(cursor)],
       ).get();
       for (final r in page) {
-        lines.add(
-          Line(
-            r.read('title'),
-            r.read('value'),
-            r.read('category'),
-            r.read('bank'),
-            DateTime.fromMicrosecondsSinceEpoch(r.read('instant'), isUtc: true),
-            r.read('via'),
-            destination: r.readNullable('destination'),
-            id: r.read('uuid'),
-          ),
-        );
+        final e = _line(r);
+        (discarded.contains(e.id) ? trash : lines).add(e);
       }
       if (page.length < size) break;
+      lastInstant = page.last.read<int>('instant');
       cursor = page.last.read<int>('seq');
     }
     return Book(
@@ -289,6 +284,9 @@ class Ledger extends GeneratedDatabase {
           Account(r.read('name'), r.read('opening'), r.read('art')),
       ],
       lines: lines,
+      trash: trash,
+      schedules: await _schedules(),
+      goals: await _goals(),
     );
   });
 }

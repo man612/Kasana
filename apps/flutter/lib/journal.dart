@@ -6,6 +6,7 @@ class JournalView extends StatefulWidget {
   final ScrollController scroll;
   final double inset;
   final Widget Function(Line) transaction;
+  final ValueChanged<List<Line>>? tools;
   const JournalView(
     this.book,
     this.hidden,
@@ -13,6 +14,7 @@ class JournalView extends StatefulWidget {
     this.inset,
     this.transaction, {
     super.key,
+    this.tools,
   });
   @override
   State<JournalView> createState() => _JournalViewState();
@@ -20,13 +22,24 @@ class JournalView extends StatefulWidget {
 
 class _JournalViewState extends State<JournalView> {
   int filter = 0;
-  int? account;
+  int? account, category;
+  String? payment;
+  int order = 0;
   DateTime? month;
   String query = '';
   Book get book => widget.book;
-  bool get filtered => query.isNotEmpty || account != null || month != null;
+  bool get filtered =>
+      category != null ||
+      payment != null ||
+      order != 0 ||
+      query.isNotEmpty ||
+      account != null ||
+      month != null;
   void reset() {
     query = '';
+    category = null;
+    payment = null;
+    order = 0;
     month = null;
     account = null;
   }
@@ -43,6 +56,18 @@ class _JournalViewState extends State<JournalView> {
         DateTime.utc(book.local(row.at).year, book.local(row.at).month),
     }.toList();
     String term = query;
+    final methods = ['Semua', ...book.lines.map((e) => e.via).toSet()];
+    final kinds = ['Semua', ...categories];
+    final orders = [
+      'Terbaru',
+      'Terlama',
+      if (!widget.hidden) ...['Terbesar', 'Terkecil'],
+    ];
+    int kind = (category ?? -1) + 1,
+        method = payment == null
+            ? 0
+            : methods.indexOf(payment!).clamp(0, methods.length - 1),
+        sort = order;
     int bank = (account ?? -1) + 1,
         period = month == null ? 0 : periods.indexOf(month!) + 1;
     final accepted = await sheet<bool>(
@@ -68,6 +93,18 @@ class _JournalViewState extends State<JournalView> {
             ];
             return Column(
               children: [
+                button('Kategori', () async {
+                  final index = await options(c, 'Kategori', kinds, kind);
+                  if (index != null && c.mounted) refresh(() => kind = index);
+                }, info('Kategori', kinds[kind])),
+                button('Pembayaran', () async {
+                  final index = await options(c, 'Pembayaran', methods, method);
+                  if (index != null && c.mounted) refresh(() => method = index);
+                }, info('Pembayaran', methods[method])),
+                button('Urutkan', () async {
+                  final index = await options(c, 'Urutkan', orders, sort);
+                  if (index != null && c.mounted) refresh(() => sort = index);
+                }, info('Urutkan', orders[sort])),
                 button('Rekening', () async {
                   final index = await options(c, 'Rekening', banks, bank);
                   if (index != null && c.mounted) refresh(() => bank = index);
@@ -85,6 +122,9 @@ class _JournalViewState extends State<JournalView> {
     );
     if (!mounted || accepted != true) return;
     setState(() {
+      category = kind == 0 ? null : kind - 1;
+      payment = method == 0 ? null : methods[method];
+      order = sort;
       account = bank == 0 ? null : bank - 1;
       month = period == 0 ? null : periods[period - 1];
       query = term.toLowerCase();
@@ -103,6 +143,8 @@ class _JournalViewState extends State<JournalView> {
           );
     final rows = book.lines
         .where((line) {
+          if (category != null && line.category != category) return false;
+          if (payment != null && line.via != payment) return false;
           if (account != null && !line.involved(account!)) return false;
           if (month != null) {
             final d = book.local(line.at);
@@ -122,6 +164,17 @@ class _JournalViewState extends State<JournalView> {
           };
         })
         .toList(growable: false);
+    if (order != 0) {
+      rows.sort((a, b) {
+        if (order == 1) return a.at.compareTo(b.at);
+        final diff = a.value.abs().compareTo(b.value.abs());
+        return diff == 0
+            ? b.at.compareTo(a.at)
+            : order == 2
+            ? -diff
+            : diff;
+      });
+    }
     return ListView.builder(
       controller: widget.scroll,
       padding: EdgeInsets.fromLTRB(widget.inset, 3, widget.inset, 94),
@@ -168,6 +221,13 @@ class _JournalViewState extends State<JournalView> {
                 TextButton(
                   onPressed: () => setState(reset),
                   child: const Text('Reset'),
+                ),
+              if (!widget.hidden && widget.tools != null)
+                IconButton(
+                  tooltip: 'Ringkasan, ekspor dan sampah',
+                  key: const ValueKey('journal-tools'),
+                  onPressed: () => widget.tools!(rows),
+                  icon: const Icon(LucideIcons.ellipsis, size: 20),
                 ),
               IconButton(
                 onPressed: refine,

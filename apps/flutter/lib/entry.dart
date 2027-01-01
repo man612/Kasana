@@ -96,34 +96,42 @@ class EntrySheet extends StatefulWidget {
   const EntrySheet({
     super.key,
     required this.book,
-    required this.submit,
+    this.submit,
+    this.schedule,
+    this.original,
     required this.initialBank,
     required this.showPipit,
     this.preview = false,
-  });
+  }) : assert((submit == null) != (schedule == null)),
+       assert(schedule == null || original == null);
   final int initialBank;
   final bool showPipit, preview;
   final Book book;
-  final Future<void> Function(Line) submit;
+  final Future<void> Function(Line)? submit;
+  final Future<void> Function(Line, IntervalPlan)? schedule;
+  final Line? original;
   @override
   State<EntrySheet> createState() => _EntrySheetState();
 }
 
 class _EntrySheetState extends State<EntrySheet> {
+  bool get planning => widget.schedule != null;
+  IntervalPlan interval = IntervalPlan.once;
   late int bank = widget.initialBank;
   List<String> get banks => widget.book.banks;
   late int destination = (bank + 1) % banks.length;
   late DateTime stamp = widget.book.current;
   bool busy = false;
   String? error;
-  String get when =>
-      '${dateLabel(stamp)} · ${timeLabel(stamp)} ${zones[widget.book.zone]}';
+  String get when => planning
+      ? dateLabel(stamp)
+      : '${dateLabel(stamp)} · ${timeLabel(stamp)} ${zones[widget.book.zone]}';
   Future<void> changeDate() async {
     FocusScope.of(context).unfocus();
     final result = await sheet<DateTime>(
       context,
-      'Tanggal dan waktu',
-      (c) => [Calendar(widget.book.current, stamp)],
+      planning ? 'Jatuh tempo pertama' : 'Tanggal dan waktu',
+      (c) => [Calendar(widget.book.current, stamp, futureDays: planning)],
     );
     if (result != null && mounted) setState(() => stamp = result);
   }
@@ -153,7 +161,39 @@ class _EntrySheetState extends State<EntrySheet> {
       ? 3
       : category;
   String get via => type == 2 ? 'Transfer bank' : methods[method];
-  int get before => widget.book.balance(bank);
+  int balanceWithoutOriginal(int index) {
+    final old = widget.original;
+    return widget.book.balance(index) -
+        (old == null
+            ? 0
+            : old.bank == index
+            ? old.value
+            : old.destination == index
+            ? -old.value
+            : 0);
+  }
+
+  int get before => balanceWithoutOriginal(bank);
+
+  @override
+  void initState() {
+    super.initState();
+    final old = widget.original;
+    if (old == null) return;
+    bank = old.bank;
+    destination = old.destination ?? (bank + 1) % banks.length;
+    type = old.transfer
+        ? 2
+        : old.value > 0
+        ? 1
+        : 0;
+    if (type == 0) category = old.category;
+    stamp = widget.book.local(old.at);
+    if (!methods.contains(old.via)) methods.add(old.via);
+    method = methods.indexOf(old.via);
+    input.text = amount(old.value);
+    note.text = old.title;
+  }
 
   @override
   void dispose() {
@@ -178,12 +218,17 @@ class _EntrySheetState extends State<EntrySheet> {
       signed,
       kind,
       bank,
-      instantOf(stamp, widget.book.zone),
+      planning ? dayOfMonth(stamp) : instantOf(stamp, widget.book.zone),
       via,
+      id: widget.original?.id,
       destination: type == 2 ? destination : null,
     );
     try {
-      await widget.submit(row);
+      if (planning) {
+        await widget.schedule!(row, interval);
+      } else {
+        await widget.submit!(row);
+      }
       if (mounted) Navigator.pop(context, row);
     } catch (_) {
       if (mounted) {
@@ -352,6 +397,14 @@ class _EntrySheetState extends State<EntrySheet> {
           ),
           id: 'date',
         ),
+        if (planning)
+          pick(
+            'Ulangi',
+            LucideIcons.calendar_days,
+            [for (final p in IntervalPlan.values) p.label],
+            interval.index,
+            (i) => interval = IntervalPlan.values[i],
+          ),
         pick(type == 2 ? 'Dari' : 'Rekening', LucideIcons.wallet, banks, bank, (
           i,
         ) {
@@ -378,7 +431,15 @@ class _EntrySheetState extends State<EntrySheet> {
           )
         else
           info('Kategori', categories[kind]),
-        info('Saldo sesudahnya', rp(before + signed)),
+        if (planning) ...[
+          txt(
+            'Saldo berubah hanya saat kamu mencatat periode yang sudah jatuh tempo.',
+            12,
+            muted,
+          ),
+          gap(12),
+        ] else
+          info('Saldo sesudahnya', rp(before + signed)),
         if (type == 2 && banks.length > 1)
           button(
             'Tukar rekening',
@@ -479,6 +540,12 @@ class _EntrySheetState extends State<EntrySheet> {
           txt(when, 13, muted),
           gap(16),
           const Divider(color: raised, height: 1),
+          if (planning) info('Ulangi', interval.label),
+          if (widget.original case final old?) ...[
+            info('Sebelumnya', old.signed),
+            info('Rekening lama', banks[old.bank]),
+            if (old.transfer) info('Tujuan lama', banks[old.destination!]),
+          ],
           info(type == 2 ? 'Dari' : 'Rekening', banks[bank]),
           if (type == 2)
             info('Ke', banks[destination])
@@ -487,16 +554,59 @@ class _EntrySheetState extends State<EntrySheet> {
           info('Pembayaran', via),
           if (note.text.trim().isNotEmpty) info('Catatan', note.text.trim()),
           gap(10),
-          group(
-            [
-              info('Saldo awal', rp(before)),
-              info('Saldo akhir', rp(before + signed)),
-            ],
-            color: raised,
-            pad: 12,
-          ),
-          if (type == 2)
-            info('Saldo tujuan', rp(widget.book.balance(destination) + n)),
+          if (planning)
+            txt(
+              'Jadwal lokal tanpa debit otomatis. Saldo dan jurnal tetap.',
+              13,
+              mint,
+            )
+          else if (widget.original case final old?)
+            group(
+              [
+                gap(8),
+                txt('Saldo setelah koreksi', 13, mint),
+                for (final i in {
+                  old.bank,
+                  ?old.destination,
+                  bank,
+                  if (type == 2) destination,
+                })
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        txt(banks[i], 12, muted),
+                        figure(
+                          rp(
+                            balanceWithoutOriginal(i) +
+                                (i == bank
+                                    ? signed
+                                    : type == 2 && i == destination
+                                    ? n
+                                    : 0),
+                          ),
+                          15,
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              color: raised,
+              pad: 12,
+            )
+          else ...[
+            group(
+              [
+                info('Saldo awal', rp(before)),
+                info('Saldo akhir', rp(before + signed)),
+              ],
+              color: raised,
+              pad: 12,
+            ),
+            if (type == 2)
+              info('Saldo tujuan', rp(widget.book.balance(destination) + n)),
+          ],
         ],
       ),
     ),
@@ -535,7 +645,13 @@ class _EntrySheetState extends State<EntrySheet> {
                     gap(4),
                     Expanded(
                       child: txt(
-                        review ? 'Periksa transaksi' : 'Catat transaksi',
+                        review
+                            ? 'Periksa transaksi'
+                            : planning
+                            ? 'Jadwal baru'
+                            : widget.original != null
+                            ? 'Ubah transaksi'
+                            : 'Catat transaksi',
                         16,
                         white,
                         640,
@@ -611,7 +727,11 @@ class _EntrySheetState extends State<EntrySheet> {
                         key: ValueKey(review ? 'save' : 'review'),
                         child: LajurAction(
                           review
-                              ? (widget.preview ? 'Tutup pratinjau' : 'Simpan')
+                              ? (widget.preview
+                                    ? 'Tutup pratinjau'
+                                    : planning
+                                    ? 'Jadwalkan'
+                                    : 'Simpan')
                               : 'Periksa transaksi',
                           busy
                               ? null
@@ -656,7 +776,8 @@ class _Tear extends CustomClipper<Path> {
 
 class Calendar extends StatefulWidget {
   final DateTime now, selected;
-  const Calendar(this.now, this.selected, {super.key});
+  final bool futureDays;
+  const Calendar(this.now, this.selected, {super.key, this.futureDays = false});
   @override
   State<Calendar> createState() => _CalendarState();
 }
@@ -687,17 +808,24 @@ class _CalendarState extends State<Calendar> {
   @override
   Widget build(BuildContext context) {
     final next = DateTime.utc(month.year, month.month + 1);
-    final canAdvance = !next.isAfter(widget.now);
+    final earliest = dayOfMonth(widget.now);
+    final latest = widget.futureDays
+        ? DateTime.utc(widget.now.year + 10, widget.now.month, widget.now.day)
+        : widget.now;
+    final canAdvance = !next.isAfter(latest);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            button(
-              'Bulan sebelumnya',
-              () => shift(-1),
-              disc(LucideIcons.chevron_left),
-            ),
+            if (widget.futureDays && !month.isAfter(earliest))
+              const SizedBox.square(dimension: 48)
+            else
+              button(
+                'Bulan sebelumnya',
+                () => shift(-1),
+                disc(LucideIcons.chevron_left),
+              ),
             Expanded(
               child: Center(
                 child: txt(
@@ -736,7 +864,8 @@ class _CalendarState extends State<Calendar> {
               final active = same(day, date), current = same(day, widget.now);
               final label =
                   '${days[day.weekday - 1]}, ${day.day}${current ? " · Hari ini" : ""}';
-              if (day.isAfter(widget.now)) {
+              if (day.isAfter(latest) ||
+                  (widget.futureDays && day.isBefore(earliest))) {
                 return Semantics(
                   enabled: false,
                   child: Row(
@@ -756,7 +885,11 @@ class _CalendarState extends State<Calendar> {
                   final v = day.add(
                     Duration(hours: date.hour, minutes: date.minute),
                   );
-                  date = v.isAfter(widget.now) ? widget.now : v;
+                  date = widget.futureDays
+                      ? day
+                      : v.isAfter(widget.now)
+                      ? widget.now
+                      : v;
                 }),
                 Container(
                   height: 48,
@@ -784,25 +917,28 @@ class _CalendarState extends State<Calendar> {
           ),
         ),
         gap(10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            for (final n in [-60, -1, 0, 1, 60])
-              if (n == 0)
-                txt(timeLabel(date), 17, white, 650)
-              else if (date.add(Duration(minutes: n)).isAfter(widget.now))
-                SizedBox.square(
-                  dimension: 48,
-                  child: Center(child: txt('+$n', 13, const Color(0xff828282))),
-                )
-              else
-                button(
-                  '${n < 0 ? "Kurangi" : "Tambah"} ${n.abs()} menit',
-                  () => step(n),
-                  discText(n),
-                ),
-          ],
-        ),
+        if (!widget.futureDays)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final n in [-60, -1, 0, 1, 60])
+                if (n == 0)
+                  txt(timeLabel(date), 17, white, 650)
+                else if (date.add(Duration(minutes: n)).isAfter(widget.now))
+                  SizedBox.square(
+                    dimension: 48,
+                    child: Center(
+                      child: txt('+$n', 13, const Color(0xff828282)),
+                    ),
+                  )
+                else
+                  button(
+                    '${n < 0 ? "Kurangi" : "Tambah"} ${n.abs()} menit',
+                    () => step(n),
+                    discText(n),
+                  ),
+            ],
+          ),
         gap(12),
         primary('Pilih ${dateLabel(date)}', () => Navigator.pop(context, date)),
       ],

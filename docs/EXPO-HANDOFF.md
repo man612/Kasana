@@ -1,6 +1,15 @@
 # Lajur. • 1 Januari 2027 WIB
 
-## Flutter · pinjaman dan cicilan
+## Flutter · rencana dan jurnal lokal
+
+Lanjutan [8c2a7235f](https://github.com/man612/Kasana/commit/8c2a7235f293caddac6691526207b3b02f83e68b) di `product/flutter-indonesia`. Pakai APK uji ARM64, rekening sintetis dan nominal terlihat. [Panduan](../apps/flutter/README.md#rencana-lokal).
+
+- **Ikon kalender → Rencana** membuka [jadwal lokal](../apps/flutter/lib/planner.dart), [anggaran dan target](../apps/flutter/lib/plan_goals.dart). Pencatatan, lewati dan hentikan perlu konfirmasi. Tidak ada pengiriman uang. Nominal aktual tidak menimpa periode berikutnya. Anggaran menunjukkan realisasi dan proyeksi terpisah. Target membatasi total alokasi per rekening.
+- **Jurnal → ⋯** merangkum dan mengekspor hasil filter, serta membuka sampah. [Detail transaksi](../apps/flutter/lib/journal_actions.dart) memeriksa saldo hasil koreksi termasuk dua sisi transfer. Baris jadwal dan salinan tertaut dikunci. [Skema 4](../apps/flutter/lib/data/planning_store.dart) mempertahankan UUID, menambah riwayat dan memakai migrasi satu arah. Jangan kembali ke APK lama sesudah migrasi.
+- [Tes host](../apps/flutter/test/planning_test.dart) memeriksa migrasi SQLCipher v3, kegagalan tulis, klik ganda, tanggal kabisat, WIT, pemulihan transfer, koreksi usang dan tautan server. [Tes Flutter 320 dan 393 dp](../apps/flutter/test/planner_widget_test.dart) memeriksa privasi, rencana, salin anggaran, alokasi, jurnal dan ekspor. Brankas pada tes host menggunakan memori.
+- Agenda lokal dan buku server tetap terpisah. Uji lanjutan mencakup koreksi satu periode yang sudah dicatat, histori kontribusi target, penyelarasan dengan server HTTPS uji serta buka ulang setelah proses Android dimatikan di Moto G45. Tanpa data asli atau rilis publik.
+
+## Arsip · Flutter, pinjaman dan cicilan
 
 Lanjutan [b9b03b0d3](https://github.com/man612/Kasana/commit/b9b03b0d322b823b069ade8b86945c3a97d76ebf) di `product/flutter-indonesia`. Gunakan data sintetis. [Panduan uji](../apps/flutter/README.md#pinjaman-dan-cicilan).
 

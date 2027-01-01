@@ -47,6 +47,127 @@ class BookController extends Notifier<Book> {
     await workspace.store?.record(line);
     state = next;
   });
+  void _checkReview(Book seen) {
+    if (state.zone != seen.zone ||
+        state.accounts.length != seen.accounts.length ||
+        state.accounts.indexed.any(
+          (e) =>
+              seen.accounts[e.$1] != e.$2 ||
+              state.balance(e.$1) != seen.balance(e.$1),
+        )) {
+      throw StateError('Saldo atau rekening sudah berubah');
+    }
+  }
+
+  Future<void> schedule(Line line, IntervalPlan interval) => _enqueue(() async {
+    final fresh = state.refresh(workspace.clock());
+    final day = dayOfMonth(line.at);
+    if (day.isBefore(dayOfMonth(fresh.current)) ||
+        state.schedules.any((s) => s.id == line.id)) {
+      throw StateError('Periksa tanggal atau jadwal ganda');
+    }
+    fresh.validateLine(line, scheduled: true);
+    final schedule = Schedule(
+      Line(
+        line.title,
+        line.value,
+        line.category,
+        line.bank,
+        day,
+        line.via,
+        destination: line.destination,
+        id: line.id,
+      ),
+      interval,
+    );
+    await workspace.store?.addSchedule(schedule);
+    state = fresh.copy(schedules: [...fresh.schedules, schedule]);
+  });
+
+  Future<void> resolve(
+    Book seen,
+    Schedule schedule, {
+    int? amount,
+    bool stop = false,
+  }) => _enqueue(() async {
+    _checkReview(seen);
+    var next = state.refresh(workspace.clock());
+    final index = next.schedules.indexOf(schedule);
+    if (index < 0 || (!stop && !schedule.ready(next))) {
+      throw StateError('Periode belum jatuh tempo atau sudah ditangani');
+    }
+    final entry = amount == null ? null : schedule.payment(next.now, amount);
+    final advanced = schedule.advance(next.now, entry, stop: stop);
+    if (entry != null) next = next.post(entry);
+    final schedules = next.schedules.toList()..[index] = advanced;
+    await workspace.store?.resolve(schedule, advanced, entry);
+    state = next.copy(schedules: schedules);
+  });
+
+  Future<void> goal(Book seen, SavingsGoal? before, SavingsGoal? after) =>
+      _enqueue(() async {
+        _checkReview(seen);
+        if ((before == null &&
+                (after == null ||
+                    after.revision != 0 ||
+                    state.goals.any((g) => g.id == after.id))) ||
+            (before != null &&
+                (!state.goals.contains(before) ||
+                    (after != null &&
+                        (before.id != after.id ||
+                            after.revision != before.revision + 1))))) {
+          throw StateError('Target berubah');
+        }
+        after?.check(state);
+        final next = state.goals.toList()..remove(before);
+        if (after != null) next.add(after);
+        await workspace.store?.changeGoal(before, after);
+        state = state.copy(goals: next);
+      });
+
+  Future<void> setLimits(DateTime month, List<int> caps) => _enqueue(() async {
+    if (caps.length != 3 || caps.any((v) => v < 0 || v > maxValue)) {
+      throw ArgumentError('Batas kategori tidak valid');
+    }
+    final db = workspace.store;
+    if (db != null) {
+      await db.transaction(() async {
+        for (final (index, cap) in caps.indexed) {
+          await db.configure(limitKey(month, index), cap);
+        }
+      });
+    }
+  });
+
+  Future<void> revise(
+    Book seen,
+    Line old, {
+    Line? replacement,
+    bool restore = false,
+  }) => _enqueue(() async {
+    _checkReview(seen);
+    if (state.scheduledEntries.contains(old.id) ||
+        (restore && replacement != null) ||
+        !(restore ? state.trash : state.lines).contains(old) ||
+        (replacement != null && replacement.id != old.id)) {
+      throw StateError('Transaksi tidak bisa diubah');
+    }
+    final now = workspace.clock().toUtc();
+    final active = state.lines.toList(), removed = state.trash.toList();
+    if (restore) {
+      removed.remove(old);
+    } else {
+      active.remove(old);
+      if (replacement == null) removed.insert(0, old);
+    }
+    var next = state.copy(lines: active, trash: removed, now: now);
+    if (restore || replacement != null) {
+      next = next.post(restore ? old : replacement!);
+    }
+    await workspace.store?.revise(old, replacement, now, restore: restore);
+    state = next;
+  });
+
   Future<void> receive(
     String scope,
     String remote,
@@ -72,6 +193,7 @@ class BookController extends Notifier<Book> {
   ) => _enqueue(() async {
     final index = state.lines.indexOf(old);
     if (index < 0 ||
+        state.scheduledEntries.contains(old.id) ||
         old.transfer ||
         value.sign != old.value.sign ||
         value.abs() > maxValue ||
@@ -90,12 +212,7 @@ class BookController extends Notifier<Book> {
       old.via,
       id: old.id,
     );
-    final next = Book(
-      accounts: state.accounts,
-      lines: lines,
-      zone: state.zone,
-      now: workspace.clock(),
-    );
+    final next = state.copy(lines: lines, now: workspace.clock());
     await workspace.store!.correct(
       scope,
       remote,

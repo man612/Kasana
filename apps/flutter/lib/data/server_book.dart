@@ -280,12 +280,6 @@ String journalCsv(
   Map<String, String> names, {
   required bool notes,
 }) {
-  String cell(String raw) {
-    final text = raw.replaceAll(RegExp(r'[\r\n\t]'), ' ');
-    final safe = RegExp(r'^[\s\uFEFF]*[=+@-]').hasMatch(text) ? "'$text" : text;
-    return '"${safe.replaceAll('"', '""')}"';
-  }
-
   final output = <String>[
     'Waktu ${zones[zone]};Rekening;Rupiah${notes ? ';Catatan' : ''}',
   ];
@@ -296,9 +290,9 @@ String journalCsv(
     output.add(
       [
         '${dayOf(date)} ${timeLabel(date)}',
-        cell(names[row['accountId']] ?? 'Rekening terkait'),
+        csvCell(names[row['accountId']] ?? 'Rekening terkait'),
         '$n',
-        if (notes) cell(row['note'] ?? ''),
+        if (notes) csvCell(row['note'] ?? ''),
       ].join(';'),
     );
   }

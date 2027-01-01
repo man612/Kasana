@@ -16,6 +16,8 @@ import 'data/protected.dart';
 import 'data/reviewed.dart' show DeviceVault;
 import 'data/session.dart';
 import 'pipit.dart';
+import 'planner.dart';
+import 'journal_actions.dart';
 import 'server.dart';
 import 'insights.dart';
 import 'loan_simulation.dart';
@@ -218,8 +220,7 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
   bool private = false;
   late List<TileKind> layout;
   final limits = <String, int>{};
-  String get budgetKey =>
-      'budget-${book.start(month).year}-${book.start(month).month}';
+  String get budgetKey => limitKey(book.start(month));
   Widget budget() {
     final cap = limits[budgetKey] ?? 0;
     final spent = book.flow(month).$2;
@@ -550,6 +551,14 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
     ),
   );
   bool get compact => MediaQuery.sizeOf(context).width < 350;
+  void openPlanner() {
+    if (private || book.accounts.isEmpty) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => PlannerPage(bank, limits)),
+    );
+  }
+
   Widget header() => ColoredBox(
     color: heroVisible ? blue : bg,
     child: Padding(
@@ -575,10 +584,49 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
             ),
             gap(7),
           ],
-          txt(tab == 0 ? 'Lajur.' : names[tab], 19, white, 720),
-          if (compact && heroVisible && showPipit)
-            SizedBox(width: 62, height: 48, child: character()),
-          const Spacer(),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: txt(
+                      tab == 0 ? 'Lajur.' : names[tab],
+                      19,
+                      white,
+                      720,
+                    ),
+                  ),
+                ),
+                if (compact && heroVisible && showPipit)
+                  SizedBox(width: 62, height: 48, child: character()),
+              ],
+            ),
+          ),
+          if (!private && book.accounts.isNotEmpty)
+            button(
+              'Rencana',
+              openPlanner,
+              Stack(
+                children: [
+                  disc(
+                    LucideIcons.calendar_days,
+                    base: heroVisible ? const Color(0xff2546bd) : raised,
+                  ),
+                  if (book.schedules.any((s) => s.ready(book)))
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: fill(lemon),
+                      ),
+                    ),
+                ],
+              ),
+              id: 'planner',
+            ),
           button(
             private ? 'Tampilkan saldo' : 'Sembunyikan saldo',
             () => setState(() {
@@ -761,31 +809,11 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
         : line.signed;
     return button(
       '${line.title}, ${book.date(line)}, $value',
-      () => sheet<void>(
+      () => JournalActions(
         context,
-        'Detail transaksi',
-        (c) => [
-          Center(
-            child: disc(symbols[idx], ink: tones[idx], size: 52, glyph: 24),
-          ),
-          gap(12),
-          Center(child: txt(line.title, 15)),
-          gap(4),
-          Center(child: figure(value, 24)),
-          gap(18),
-          group([
-            info('Tanggal', book.date(line)),
-            info(
-              'Waktu',
-              '${timeLabel(book.local(line.at))} ${zones[book.zone]}',
-            ),
-            info('Rekening', banks[line.bank]),
-            if (line.transfer) info('Tujuan', banks[line.destination!]),
-            info('Kategori', categories[idx]),
-            info('Pembayaran', line.via),
-          ], color: raised),
-        ],
-      ),
+        controller,
+        book,
+      ).details(line, value, hidden: private),
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(
@@ -885,6 +913,11 @@ class _LedgerShellState extends ConsumerState<LedgerShell> {
                                           scrolls[2],
                                           inset,
                                           transaction,
+                                          tools: (rows) => JournalActions(
+                                            context,
+                                            controller,
+                                            book,
+                                          ).tools(rows),
                                         ),
                                         _ => scrolling(3, inset, [
                                           FlowCard(

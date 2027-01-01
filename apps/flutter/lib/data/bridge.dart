@@ -103,6 +103,7 @@ class BookBridge {
       line.id,
       command['key'],
       source: source,
+      expected: line,
     );
     command['key'] = attempt;
     if (!line.transfer) command['body']['command'] = attempt;
@@ -196,6 +197,7 @@ class BookBridge {
       final value =
           rupiah(row['amount']) * (row['transactionType'] == 'income' ? 1 : -1);
       final allowed =
+          !book.scheduledEntries.contains(old.id) &&
           source == link.source &&
           eligible(row) &&
           row['reviewVersion'] != null &&

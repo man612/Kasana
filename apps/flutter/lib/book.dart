@@ -1,5 +1,7 @@
 import 'package:uuid/uuid.dart';
 
+part 'planning.dart';
+
 const today = 5; // index of the current month in the six-month window
 const months = [
   'Januari',
@@ -89,21 +91,51 @@ class Line {
 
 class Book {
   final List<Account> accounts;
-  final List<Line> lines;
+  final List<Line> lines, trash;
+  final List<Schedule> schedules;
+  final List<SavingsGoal> goals;
+  late final scheduledEntries = {
+    for (final plan in schedules)
+      for (final r in plan.history)
+        if (r.entry != null) r.entry!,
+  };
   final int zone;
   final DateTime now;
   Book({
     List<Account> accounts = const [],
     List<Line> lines = const [],
+    List<Line> trash = const [],
+    List<Schedule> schedules = const [],
+    List<SavingsGoal> goals = const [],
     this.zone = 0,
     DateTime? now,
   }) : accounts = List.unmodifiable(accounts),
        lines = List.unmodifiable(lines),
+       trash = List.unmodifiable(trash),
+       schedules = List.unmodifiable(schedules),
+       goals = List.unmodifiable(goals),
        now = (now ?? DateTime.now()).toUtc() {
     RangeError.checkValidIndex(zone, zones);
   }
-  Book refresh(DateTime clock, {int? region}) =>
-      Book(accounts: accounts, lines: lines, zone: region ?? zone, now: clock);
+  Book refresh(DateTime clock, {int? region}) => copy(now: clock, zone: region);
+
+  Book copy({
+    List<Account>? accounts,
+    List<Line>? lines,
+    List<Line>? trash,
+    List<Schedule>? schedules,
+    List<SavingsGoal>? goals,
+    DateTime? now,
+    int? zone,
+  }) => Book(
+    accounts: accounts ?? this.accounts,
+    lines: lines ?? this.lines,
+    trash: trash ?? this.trash,
+    schedules: schedules ?? this.schedules,
+    goals: goals ?? this.goals,
+    zone: zone ?? this.zone,
+    now: now ?? this.now,
+  );
   DateTime local(DateTime instant) => localTime(instant, zone);
   DateTime get current => local(now);
   DateTime start(int i) =>
@@ -148,10 +180,10 @@ class Book {
     } else {
       next[index] = a;
     }
-    return Book(accounts: next, lines: lines, zone: zone, now: now);
+    return copy(accounts: next);
   }
 
-  Book post(Line e) {
+  void validateLine(Line e, {bool scheduled = false}) {
     if (e.bank < 0 ||
         e.bank >= accounts.length ||
         e.value == 0 ||
@@ -164,15 +196,20 @@ class Book {
             (e.bank == e.destination ||
                 e.destination! < 0 ||
                 e.destination! >= accounts.length)) ||
-        e.at.isAfter(now) ||
+        (!scheduled && e.at.isAfter(now)) ||
         e.title.trim().isEmpty ||
+        trash.any((l) => l.id == e.id) ||
         lines.any((l) => l.id == e.id)) {
       throw ArgumentError('Transaksi tidak valid atau sudah ada');
     }
+  }
+
+  Book post(Line e) {
+    validateLine(e);
     final sorted = lines.toList();
     final index = sorted.indexWhere((l) => !l.at.isAfter(e.at));
     sorted.insert(index < 0 ? sorted.length : index, e);
-    return Book(accounts: accounts, lines: sorted, zone: zone, now: now);
+    return copy(lines: sorted);
   }
 
   late final List<List<int>> _totals = _group();
@@ -193,4 +230,10 @@ class Book {
   }
 
   int category(int month, int id) => _totals[month][id];
+}
+
+String csvCell(String raw) {
+  final text = raw.replaceAll(RegExp(r'[\r\n\t]'), ' ');
+  final safe = RegExp(r'^[\s\uFEFF]*[=+@-]').hasMatch(text) ? "'$text" : text;
+  return '"${safe.replaceAll('"', '""')}"';
 }
