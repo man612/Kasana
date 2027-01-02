@@ -57,15 +57,18 @@ extension ScheduleBook on ServerBook {
   };
 
   bool _manualBill(Json row) =>
+      row['completedAt'] == null &&
+      row['currentPeriod'] != null &&
+      _manualTerms(row);
+
+  bool _manualTerms(Json row) =>
       row['userId'] == session.owner.actor &&
       _scheduledType(row) &&
-      row['completedAt'] == null &&
       row['autoRecord'] == false &&
       row['notifyEmail'] == false &&
       row['transactionType'] == 'expense' &&
       row['expectedCurrencyCode'] == 'IDR' &&
       row['endDate'] == null &&
-      row['currentPeriod'] != null &&
       (row['matchingRules']?['rules'] as List?)?.isNotEmpty != true &&
       row['expectedAmount'] is num &&
       row['expectedAmount'] > 0 &&
@@ -75,10 +78,35 @@ extension ScheduleBook on ServerBook {
 
   bool canCorrectBill(Json row) =>
       row['isActive'] == true &&
-      row['type'] == 'subscription' &&
-      row['maxOccurrences'] == null &&
+      (row['type'] == 'installment' || row['maxOccurrences'] == null) &&
+      const {'upcoming', 'overdue'}.contains(row['currentPeriod']?['status']) &&
       row['currentPeriod']?['updatedAt'] is String &&
       _manualBill(row);
+
+  bool canReopenBill(Json row) =>
+      canCorrectBill(row) ||
+      (row['type'] == 'installment' &&
+          row['isActive'] == false &&
+          row['completedAt'] is String &&
+          row['currentPeriod'] == null &&
+          _manualTerms(row));
+
+  Json? reopenablePeriod(Json bill, List<Json> history) {
+    if (history.isEmpty || !canReopenBill(bill)) return null;
+    final current = bill['currentPeriod'];
+    if (current != null &&
+        (history.length < 2 ||
+            history.first['id'] != current['id'] ||
+            history.first['updatedAt'] != current['updatedAt'] ||
+            history.first['notes'] != null)) {
+      return null;
+    }
+    final settled = history[current == null ? 0 : 1];
+    return const {'skipped', 'paid'}.contains(settled['status']) &&
+            settled['transactionInTrash'] == false
+        ? settled
+        : null;
+  }
 
   bool _expense(Json bill, Json tx) =>
       tx['userId'] == session.owner.actor &&
@@ -127,7 +155,7 @@ extension ScheduleBook on ServerBook {
   Future<Json?> attachedExpense(Json bill, Json period) async {
     final key = period['transactionId'];
     if (key == null) return null;
-    if (!canCorrectBill(bill) ||
+    if (!canReopenBill(bill) ||
         period['subscriptionId'] != bill['id'] ||
         period['transactionInTrash'] != false) {
       throw const Refusal(409);
@@ -147,12 +175,13 @@ extension ScheduleBook on ServerBook {
 
   // The presence of a settled period distinguishes reopening from linking.
   Json correctPeriod(Json bill, {Json? expense, Json? settled}) {
-    if (!canCorrectBill(bill)) throw const Refusal(409);
-    final current = bill['currentPeriod'] as Json;
-    final target = settled ?? current;
     final link = settled == null;
-    if (!const {'upcoming', 'overdue'}.contains(current['status']) ||
-        (expense != null && !_expense(bill, expense)) ||
+    if (link ? !canCorrectBill(bill) : !canReopenBill(bill)) {
+      throw const Refusal(409);
+    }
+    final current = bill['currentPeriod'] as Json?;
+    final target = settled ?? current!;
+    if ((expense != null && !_expense(bill, expense)) ||
         (link
             ? (expense == null ||
                   expense['availableForPeriod'] != true ||
@@ -180,7 +209,7 @@ extension ScheduleBook on ServerBook {
           'changedAt': target['updatedAt'],
           'status': target['status'],
           'auto': target['transactionAutoCreated'] ?? false,
-          'next': link
+          'next': link || current == null
               ? null
               : {
                   'id': _id(current['id']),

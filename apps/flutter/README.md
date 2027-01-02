@@ -219,6 +219,8 @@ Jalankan `bash tool/evidence.sh /tmp/lajur-bukti-baru` untuk membuat ulang [bukt
 
 Di **Buku server → Rencana, aset dan pengaturan → Tagihan**, pilih tagihan manual aktif. Gunakan **Bayar** untuk membuat pengeluaran baru atau **Tautkan pengeluaran** jika sudah dicatat. Periksa waktu, rekening dan saldo sebelum menautkan. Dari **Riwayat periode**, pilih **Buka ulang periode** untuk memperbaiki status terakhir. Pengeluaran lama tetap ada, termasuk pengeluaran dari tombol Bayar. Setelah konflik, periksa bukti dan minta pembatalan bila belum tercatat. [Bukti, kondisi dan batas](../../docs/review-flutter-indonesia/periode/README.md).
 
+Alur ini mendukung cicilan terbatas. Buka ulang periode terakhir dari **Riwayat periode** untuk mengaktifkan kembali cicilan yang sudah selesai dan menautkan kembali pengeluaran yang sesuai.
+
 Untuk merekam ulang di host, jalankan dari apps/flutter dengan dependensi terkunci dan direktori keluaran kosong di luar repo.
 
 ```sh

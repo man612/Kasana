@@ -133,6 +133,21 @@ void main() {
       expect(book.total, 80000);
       expect(await book.journal(), isEmpty);
       await BillCheck.submit(book, edited, pay: true);
+      book = await load();
+      final live = await bill();
+      final liveHistory = (await billHistory(api, live['id'], 0)).periods;
+      final firstPaid = book.reopenablePeriod(live, liveHistory)!;
+      final firstExpense = await book.attachedExpense(live, firstPaid);
+      await book.submit(
+        book.correctPeriod(live, settled: firstPaid, expense: firstExpense),
+      );
+      final firstAgain = await bill();
+      expect(firstAgain['currentPeriod']['id'], firstPaid['id']);
+      expect(firstAgain['paidPeriodsCount'], 0);
+      final firstCandidate = (await book.candidates(firstAgain, 0)).rows.single;
+      await book.submit(
+        book.correctPeriod(firstAgain, expense: firstCandidate),
+      );
       final openPeriod = await bill();
       final advanced = dayOf(moved.add(const Duration(days: 7)));
       expect(openPeriod['currentPeriod']['dueDate'], advanced);
@@ -164,6 +179,44 @@ void main() {
       expect(done['completedAt'], isNotNull);
       expect((await load()).total, 48000);
       expect(book.canEditBill(done), false);
+      book = await load();
+      final journal = await book.journal();
+      final settled = (await billHistory(api, done['id'], 0)).periods.first;
+      expect(book.reopenablePeriod(done, [settled]), settled);
+      expect(
+        book.reopenablePeriod({...done, 'completedAt': null}, [settled]),
+        isNull,
+      );
+      final expense = await book.attachedExpense(done, settled);
+      final reopen = book.correctPeriod(
+        done,
+        settled: settled,
+        expense: expense,
+      );
+      final staleReopen = book.correctPeriod(
+        done,
+        settled: settled,
+        expense: expense,
+      );
+      final proof = await post(api, reopen);
+      expect((await post(peer, reopen))['ids'], proof['ids']);
+      await expectLater(post(peer, staleReopen), status(409));
+      final reopened = await bill();
+      expect(reopened['isActive'], true);
+      expect(reopened['completedAt'], isNull);
+      expect(reopened['paidPeriodsCount'], 1);
+      expect(reopened['currentPeriod']['id'], settled['id']);
+      expect(await book.journal(), journal);
+      final candidate = (await book.candidates(reopened, 0)).rows.single;
+      expect(candidate['id'], expense!['id']);
+      await book.submit(book.correctPeriod(reopened, expense: candidate));
+      final finishedAgain = await bill();
+      expect(finishedAgain['completedAt'], isNotNull);
+      expect(finishedAgain['isActive'], false);
+      expect(finishedAgain['currentPeriod'], isNull);
+      expect(finishedAgain['paidPeriodsCount'], 2);
+      expect(await book.journal(), journal);
+      expect((await load()).total, 48000);
       await api.logout();
       await peer.logout();
     },

@@ -97,6 +97,7 @@ class _Fixture implements HttpClientAdapter {
   bool offline = false;
   int payments = 0;
   bool correction = false;
+  bool completedBill = false;
   int? occurrenceCap;
   bool billAutomatic = false;
   bool changedPassword = false;
@@ -665,7 +666,8 @@ class _Fixture implements HttpClientAdapter {
             'name': 'Internet',
             'id': 'net',
             'userId': 1,
-            'isActive': true,
+            'isActive': !completedBill,
+            'completedAt': completedBill ? stamp : null,
             'autoRecord': billAutomatic,
             'updatedAt': stamp,
             'paymentVersion': 'v1',
@@ -676,7 +678,9 @@ class _Fixture implements HttpClientAdapter {
             'maxOccurrences': occurrenceCap,
             'paidPeriodsCount': 0,
             'notifyEmail': false,
-            'currentPeriod': occurrenceCap != null
+            'currentPeriod': completedBill
+                ? null
+                : occurrenceCap != null
                 ? {...openPeriod, 'dueDate': '2099-02-12'}
                 : correction
                 ? openPeriod
@@ -696,6 +700,15 @@ class _Fixture implements HttpClientAdapter {
         };
       case '/subscriptions/net/periods':
         expectSync(options.method, 'GET');
+        if (completedBill) {
+          result = {
+            'total': 1,
+            'periods': [
+              {...paid, 'updatedAt': stamp},
+            ],
+          };
+          break;
+        }
         if (correction) {
           result = {
             'total': 2,
@@ -1093,8 +1106,12 @@ class _Fixture implements HttpClientAdapter {
           };
           break;
         }
-        if (correction) {
-          expectSync(body['operation'], posts == 0 ? 'linkBill' : 'reopenBill');
+        if (correction || completedBill) {
+          expectSync(
+            body['operation'],
+            completedBill || posts != 0 ? 'reopenBill' : 'linkBill',
+          );
+          if (completedBill) expectSync(body['payload']['next'], null);
           expectSync(body['rows'].single['id'], 'from-server');
           expectSync(body['payload']['period'], 'jan');
           result = {
@@ -2468,6 +2485,41 @@ void main() {
         expect(fixture.posts, 0);
         await edit();
         await choose('Simpan');
+        expect(fixture.posts, 1);
+        expect(fixture.balance, 50000);
+      });
+      testWidgets('Buka ulang cicilan selesai di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()
+          ..completedBill = true
+          ..occurrenceCap = 1;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        await choose('Masuk');
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Tagihan');
+        await choose('Internet');
+        await choose('Buka ulang periode');
+        expect(find.text('Aktif kembali'), findsOneWidget);
+        expect(find.text('Saldo tetap'), findsOneWidget);
+        expect(fixture.posts, 0);
+        await choose('Buka ulang');
         expect(fixture.posts, 1);
         expect(fixture.balance, 50000);
       });

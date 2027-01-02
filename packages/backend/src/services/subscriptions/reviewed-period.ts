@@ -54,6 +54,11 @@ export async function applyPeriod(
   const [tx] = checked;
   const schedule = await findSubscriptionOrThrow({ id: bill, userId: actor, lock: true });
   const amount = schedule.expectedAmount?.toNumber();
+  const link = command.operation === 'linkBill';
+  const cap = schedule.maxOccurrences;
+  const finite = schedule.type === SUBSCRIPTION_TYPES.installment && cap != null && cap > 0;
+  const finished = finite && !schedule.isActive && schedule.completedAt != null;
+  const active = schedule.isActive && schedule.completedAt == null;
   if (
     !source ||
     accounts.length !== 1 ||
@@ -61,13 +66,12 @@ export async function applyPeriod(
     source.id !== schedule.accountId ||
     isDedicatedFlowAccountCategory(source.accountCategory) ||
     source.accountCategory === ACCOUNT_CATEGORIES.investment ||
-    !schedule.isActive ||
+    (!active && (link || !finished)) ||
     schedule.autoRecord ||
     schedule.notifyEmail ||
     schedule.endDate ||
-    schedule.maxOccurrences != null ||
     schedule.matchingRules?.rules?.length ||
-    schedule.type !== SUBSCRIPTION_TYPES.subscription ||
+    (!finite && (schedule.type !== SUBSCRIPTION_TYPES.subscription || cap != null)) ||
     schedule.transactionType !== TRANSACTION_TYPES.expense ||
     schedule.expectedCurrencyCode !== 'IDR' ||
     !amount ||
@@ -97,22 +101,24 @@ export async function applyPeriod(
     limit: 2,
     lock: true,
   });
-  const current = latest[0];
-  const link = command.operation === 'linkBill';
-  const target = link ? current : latest[1];
+  const current = finished ? undefined : latest[0];
+  const target = link || finished ? latest[0] : latest[1];
+  const count = finite ? await SubscriptionPeriods.count({ where: { subscriptionId: bill } }) : 0;
   if (
-    !current ||
-    (current.status !== Status.upcoming && current.status !== Status.overdue) ||
-    current.transactionId ||
-    current.paidAt ||
-    current.transactionAutoCreated ||
+    (!finished &&
+      (!current ||
+        (current.status !== Status.upcoming && current.status !== Status.overdue) ||
+        current.transactionId ||
+        current.paidAt ||
+        current.transactionAutoCreated)) ||
+    (finite && (finished ? count !== cap : count > cap!)) ||
     !target ||
     target.id !== period ||
     target.dueDate !== due ||
     target.status !== status ||
     target.updatedAt.toISOString() !== changedAt ||
     target.transactionAutoCreated !== auto ||
-    (await SubscriptionPeriods.count({ where: { subscriptionId: bill, status: OPEN_STATUSES } })) !== 1
+    (await SubscriptionPeriods.count({ where: { subscriptionId: bill, status: OPEN_STATUSES } })) !== (finished ? 0 : 1)
   )
     throw changed();
   const successor = calculateNextDueDate({
@@ -136,29 +142,36 @@ export async function applyPeriod(
     await ensureNextPeriodExists({ subscription: schedule });
   } else {
     if (
-      !next ||
-      next.id !== current.id ||
-      next.due !== current.dueDate ||
-      next.due !== successor ||
-      next.changedAt !== current.updatedAt.toISOString() ||
-      current.notes != null ||
+      (current
+        ? !next ||
+          next.id !== current.id ||
+          next.due !== current.dueDate ||
+          next.due !== successor ||
+          next.changedAt !== current.updatedAt.toISOString() ||
+          current.notes != null ||
+          (await SubscriptionPeriodNotifications.findOne({ where: { periodId: current.id } })) != null
+        : next !== null) ||
       (target.status !== Status.paid && target.status !== Status.skipped) ||
       (target.status === Status.skipped && (target.paidAt || auto || tx)) ||
-      (tx?.id ?? null) !== target.transactionId ||
-      (await SubscriptionPeriodNotifications.findOne({ where: { periodId: current.id } }))
+      (tx?.id ?? null) !== target.transactionId
     )
       throw changed();
     // Only the reviewed, empty successor may disappear. Never call the
     // destructive legacy revert path, even for a generated payment.
-    await current.destroy();
+    await current?.destroy();
     await target.update({
       status: await resolveOpenPeriodStatus({ userId: actor, dueDate: due }),
       paidAt: null,
       transactionId: null,
       transactionAutoCreated: false,
     });
+    if (finished) await schedule.update({ isActive: true, completedAt: null });
   }
   const open = await SubscriptionPeriods.findAll({ where: { subscriptionId: bill, status: OPEN_STATUSES }, limit: 2 });
-  if (open.length !== 1 || open[0]?.dueDate !== (link ? successor : due)) throw changed();
+  if (link && finite && count === cap) {
+    if (open.length || schedule.isActive || schedule.completedAt == null) throw changed();
+  } else if (open.length !== 1 || open[0]?.dueDate !== (link ? successor : due)) {
+    throw changed();
+  }
   return [bill, period, ...checked.map((t) => t.id)];
 }

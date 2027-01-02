@@ -2,6 +2,14 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · koreksi periode cicilan terbatas
+
+Di **Tagihan**, pengeluaran yang sudah tercatat dapat ditautkan ke cicilan manual, termasuk periode terakhir. **Riwayat periode → Buka ulang periode** memperbaiki periode terakhir yang dibayar atau dilewati. Cicilan yang sudah selesai kembali aktif pada periode yang sama. Pengeluaran yang sudah tercatat tetap di jurnal dan bisa ditautkan kembali. Jumlah periode tetap mengikuti batas saat ini.
+
+Analisis, 48 uji widget server, lima skenario API sintetis, typecheck backend, dan lint berkas terkait lulus. Uji dua sesi memeriksa tinjauan kedaluwarsa dan pengulangan UUID. Membuka ulang dan menautkan kembali periode terakhir mempertahankan dua entri jurnal dan saldo Rp48.000. Tinjauan 320 dan 393 dp menampilkan pengaktifan kembali sebelum konfirmasi. Berikutnya, tambahkan perubahan jumlah periode dengan pemeriksaan riwayat yang sudah terpakai.
+
+[CI inventaris](https://github.com/man612/Kasana/actions/runs/53303591757) menandai build ARM64 dan verifikasi tanda tangan debug lulus. Cloud menolak unduhan arsip dari penyimpanan artefak, sehingga pemeriksaan checksum unduhan masih terbuka.
+
 ## Jeda Yasman · serah terima inventaris
 
 Yasman meminta menyimpan hasil di GitHub dan menghentikan sesi ini agar AI lain bisa melanjutkan. Kode terakhir [fcf1c091](https://github.com/man612/Kasana/commit/fcf1c09125c0220188783f762554d3903b25d879) sudah diverifikasi di cabang Flutter. [CI untuk commit itu](https://github.com/man612/Kasana/actions/runs/53303591757) masih berjalan saat serah terima. Penerus memeriksa hasil CI dan APK lalu melanjutkan koreksi jadwal kompleks sesuai matriks. Samakan HEAD lokal dengan GitHub terlebih dahulu.

@@ -531,8 +531,10 @@ extension _Bills on _ServerPageState {
                 inset: 6,
               ),
               info('Rekening', sources[source]!, inset: 6),
-              if (!link)
+              if (!link && current != null)
                 info('Jadwal diganti', _billDate(current['dueDate']), inset: 6),
+              if (!link && current == null)
+                info('Jadwal', 'Aktif kembali', inset: 6),
             ], color: raised),
             if (tx != null) ...[
               gap(10),
@@ -578,18 +580,8 @@ extension _Bills on _ServerPageState {
     while (mounted && !hidden) {
       final page = await billHistory(api, row['id'], start);
       if (!mounted || !active(generation)) return;
-      final correction =
-          start == 0 &&
-              page.periods.length > 1 &&
-              billCheck == null &&
-              book.canCorrectBill(row) &&
-              page.periods.first['id'] == row['currentPeriod']['id'] &&
-              page.periods.first['updatedAt'] ==
-                  row['currentPeriod']['updatedAt'] &&
-              page.periods.first['notes'] == null &&
-              const {'skipped', 'paid'}.contains(page.periods[1]['status']) &&
-              page.periods[1]['transactionInTrash'] == false
-          ? page.periods[1]
+      final correction = start == 0 && billCheck == null && pending.isEmpty
+          ? book.reopenablePeriod(row, page.periods)
           : null;
       final next = await sheet<int>(
         context,
