@@ -43,6 +43,100 @@ class Loopback implements HttpClientAdapter {
 }
 
 void main() {
+  test('Pelacak manual memakai periode WIT dan tinjauan dua sesi', () async {
+    const uuid = Uuid();
+    ServerSession open() {
+      final client = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        Memory(),
+        adapter: Loopback(),
+      );
+      addTearDown(client.close);
+      return client;
+    }
+
+    final api = open(), peer = open(), outsider = open();
+    final email = '${uuid.v4()}@example.test', password = uuid.v4();
+    await api.login(email, password, name: 'Uji pelacak');
+    await peer.login(email, password);
+    await outsider.login(
+      '${uuid.v4()}@example.test',
+      uuid.v4(),
+      name: 'Terpisah',
+    );
+    await (await ServerBook.load(api)).changeZone(2);
+    final source =
+        (await api.exchange(
+              '/accounts',
+              body: {
+                'name': 'Kas',
+                'initialBalance': 10000,
+                'currencyCode': 'IDR',
+                'accountCategory': 'cash',
+              },
+            ))['id']
+            as String;
+    const start = '2026-11-30T15:00:00.000Z', end = '2026-12-01T14:59:59.999Z';
+    final tracker = await api.exchange(
+      '/trackers',
+      body: {
+        'name': 'Makan',
+        'limitAmount': 5000,
+        'rulesEnabled': false,
+        'startDate': start,
+        'endDate': end,
+      },
+    );
+    expect(tracker['startDate'], start);
+    expect(tracker['endDate'], end);
+    final book = await ServerBook.load(api);
+    final category = book.categories.firstWhere(
+      (c) => c['key'] == 'food',
+    )['id'];
+    for (final time in ['2026-11-30T14:59:59.999Z', start]) {
+      final view = await ServerBook.load(api);
+      final command = view.entry(
+        source: source,
+        delta: -500,
+        note: time,
+        category: category,
+      );
+      command['body']['payload']['time'] = time;
+      await view.submit(command);
+    }
+    final candidates = await book.journal(
+      first: DateTime.parse(start),
+      last: DateTime.parse(end),
+    );
+    expect(candidates.single['note'], start);
+    final path = '/trackers/${tracker['id']}/review-period';
+    final change = {
+      'before': {'startDate': start, 'endDate': end},
+      'start': '2026-12-01',
+      'end': '2026-12-02',
+      'zone': 'WIT',
+    };
+    Matcher status(int code) =>
+        throwsA(isA<Refusal>().having((error) => error.status, 'status', code));
+    await expectLater(
+      api.request(path, method: 'PUT', body: {...change, 'zone': 'WIB'}),
+      status(409),
+    );
+    final updated =
+        (await api.request(path, method: 'PUT', body: change)) as Json;
+    expect(updated['endDate'], '2026-12-02T14:59:59.999Z');
+    expect(await peer.request(path, method: 'PUT', body: change), updated);
+    await expectLater(
+      peer.request(path, method: 'PUT', body: {...change, 'end': '2026-12-03'}),
+      status(409),
+    );
+    await expectLater(
+      outsider.request(path, method: 'PUT', body: change),
+      status(404),
+    );
+    expect((await ServerBook.load(api)).total, 9000);
+  });
+
   test(
     'Inventaris pribadi IDR dengan penilaian dan pengulangan aman',
     () async {

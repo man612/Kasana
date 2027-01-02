@@ -101,6 +101,8 @@ class _Fixture implements HttpClientAdapter {
   int inventoryValueAttempts = 0;
   int budgetTotal = 0;
   int budgetTotalWrites = 0;
+  Json? manualTracker;
+  int trackerPeriodWrites = 0;
   int lookups = 0;
   int checks = 0;
   List<Json>? Function(List<String>)? batch;
@@ -453,6 +455,51 @@ class _Fixture implements HttpClientAdapter {
           ],
           'next': goalWrites > 0 && !older ? '21' : null,
         };
+      case '/trackers':
+        if (options.method == 'POST') {
+          final body = options.data as Json;
+          expectSync(body, {
+            'name': 'Pekan makan',
+            'limitAmount': 5000,
+            'rulesEnabled': false,
+            'startDate': '2026-11-30T15:00:00.000Z',
+            'endDate': '2026-12-01T14:59:59.999Z',
+          });
+          manualTracker = {
+            ...body,
+            'id': 'manual',
+            'userId': 1,
+            'status': 'active',
+            'aiEnabled': false,
+          };
+          result = manualTracker;
+        } else {
+          result = [if (manualTracker != null) manualTracker];
+        }
+      case '/trackers/manual':
+        result = manualTracker;
+      case '/trackers/manual/stats':
+        result = {
+          'summary': {
+            'actualIncome': 0,
+            'actualExpense': 1200.25,
+            'transactionsCount': 1,
+          },
+        };
+      case '/trackers/manual/review-period':
+        expectSync(options.method, 'PUT');
+        expectSync(options.data, {
+          'before': {
+            'startDate': manualTracker!['startDate'],
+            'endDate': manualTracker!['endDate'],
+          },
+          'start': '2026-12-01',
+          'end': '2026-12-02',
+          'zone': 'WIT',
+        });
+        trackerPeriodWrites++;
+        manualTracker!['endDate'] = '2026-12-02T14:59:59.999Z';
+        result = manualTracker;
       case '/budget-plans':
         result = [plan];
       case '/budget-plans/test':
@@ -997,6 +1044,27 @@ class _Fixture implements HttpClientAdapter {
         payeeAlias = null;
         return ResponseBody.fromString('', 204);
       case '/transactions':
+        if (manualTracker != null &&
+            options.uri.queryParameters['from'] != null) {
+          expectSync(
+            options.uri.queryParameters['from'],
+            '2026-11-30T15:00:00.000Z',
+          );
+          expectSync(
+            options.uri.queryParameters['to'],
+            '2026-12-02T14:59:59.999Z',
+          );
+          result = [
+            row,
+            {
+              ...row,
+              'id': 'earlier',
+              'note': 'Di luar periode',
+              'time': '2026-11-30T14:59:59.999Z',
+            },
+          ];
+          break;
+        }
         if (options.uri.queryParameters['accountIds'] == 'car') {
           expectSync(
             options.uri.queryParameters['transferNatures'],
@@ -3091,6 +3159,67 @@ void main() {
         expect(fixture.payments, 0);
         expect(fixture.balance, 50000);
         expect(t.takeException(), isNull);
+      });
+      testWidgets('Periode pelacak manual WIT di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture();
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> enter(String field, String value) async {
+          final target = find.byKey(ValueKey('remote-$field'));
+          await t.ensureVisible(target);
+          await t.enterText(target, value);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> openList() async {
+          await choose('Rencana, aset dan pengaturan');
+          await choose('Pelacak pengeluaran');
+        }
+
+        await choose('Masuk');
+        await openList();
+        await choose('Tambah');
+        await enter('name', 'Pekan makan');
+        await enter('limit', '5000');
+        await enter('start', '2026-12-01');
+        await enter('end', '2026-12-01');
+        await choose('Periksa');
+        expect(find.text('Zona buku'), findsOneWidget);
+        expect(find.text('WIT'), findsWidgets);
+        expect(fixture.manualTracker, isNull);
+        await choose('Simpan');
+        await openList();
+        await choose('Pekan makan');
+        expect(find.text('Rp1.200,25'), findsOneWidget);
+        await choose('Atur periode');
+        await enter('end', '2026-12-02');
+        await choose('Periksa');
+        expect(find.text('Periksa periode pelacak'), findsOneWidget);
+        expect(fixture.trackerPeriodWrites, 0);
+        await choose('Simpan');
+        expect(fixture.trackerPeriodWrites, 1);
+        await openList();
+        await choose('Pekan makan');
+        await choose('Pilih transaksi');
+        expect(find.text('Nasi'), findsOneWidget);
+        expect(find.text('Di luar periode'), findsNothing);
       });
       testWidgets('Periksa batas anggaran di $width dp', (t) async {
         t.view.devicePixelRatio = 1;

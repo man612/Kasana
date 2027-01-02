@@ -53,6 +53,7 @@ part 'server_contributions.dart';
 part 'server_savings_goal.dart';
 part 'server_vehicle.dart';
 part 'server_inventory.dart';
+part 'server_tracker.dart';
 part 'server_duplicate_review.dart';
 part 'server_payees.dart';
 

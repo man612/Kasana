@@ -66,25 +66,7 @@ extension _Organizer on _ServerPageState {
           ],
         );
       case Collection.trackers:
-        final detail = await api.exchange('$path/stats');
-        if (!mounted) return;
-        final stats = detail['summary'] as Json;
-        final add = await sheet<bool>(
-          context,
-          name,
-          (c) => [
-            if (choice['limitAmount'] != null)
-              info('Batas', rp(rupiah(choice['limitAmount']))),
-            info('Transaksi', "${stats['transactionsCount']}"),
-            info('Pemasukan', rp(rupiah(stats['actualIncome']))),
-            info('Pengeluaran', rp(rupiah(stats['actualExpense']))),
-            gap(16),
-            LajurAction('Pilih transaksi', () => Navigator.pop(c, true)),
-          ],
-        );
-        if (mounted && add == true) {
-          await selectMembers(name, '$path/transactions', group: false);
-        }
+        await showTracker(path);
       case Collection.payees:
         await showPayee(choice['id']);
       case Collection.platforms:
@@ -472,8 +454,10 @@ extension _Organizer on _ServerPageState {
     }
     final form = await _form(context, section.title, {
       'name': const _Field('Nama'),
-      if (section == Collection.trackers)
+      if (section == Collection.trackers) ...{
         'limit': const _Field('Batas pengeluaran (Rp)', numeric: true),
+        ..._trackerPeriodFields(),
+      },
       if (section == Collection.rules) ...{
         'keyword': const _Field('Catatan pengeluaran mengandung'),
         'category': _Field('Kategori tujuan', choices: labels),
@@ -499,9 +483,28 @@ extension _Organizer on _ServerPageState {
         );
       case Collection.trackers:
         final amount = int.parse(form['limit']!);
-        body.addAll({'limitAmount': amount, 'rulesEnabled': false});
+        final start = form['start']!, end = form['end']!;
+        if (!_orderedTrackerDays(start, end)) {
+          return warn('Tanggal selesai harus pada atau setelah tanggal mulai.');
+        }
+        final zone = book.zone;
+        body.addAll({
+          'limitAmount': amount,
+          'rulesEnabled': false,
+          if (parseCalendarDate(start) case final day?)
+            'startDate': instantOf(day, zone).toIso8601String(),
+          if (parseCalendarDate(end) case final day?)
+            'endDate': instantOf(
+              day.add(const Duration(days: 1)),
+              zone,
+            ).subtract(const Duration(milliseconds: 1)).toIso8601String(),
+        });
         review.addAll([
           info('Batas', rp(amount)),
+          if (start.isNotEmpty) info('Mulai', _billDate(start)),
+          if (end.isNotEmpty) info('Selesai', _billDate(end)),
+          if (start.isNotEmpty || end.isNotEmpty)
+            info('Zona buku', zones[zone]),
           txt(
             'Pilih transaksi secara manual setelah pelacak dibuat.',
             13,
@@ -673,13 +676,16 @@ extension _Organizer on _ServerPageState {
     );
   }
 
-  Future<List<Json>> recentPersonal() async => (await book.journal())
-      .where(
-        (t) =>
-            sources.containsKey(t['accountId']) &&
-            t['transferNature'] == 'not_transfer',
-      )
-      .toList();
+  Future<List<Json>> recentPersonal({DateTime? first, DateTime? last}) async =>
+      (await book.journal(first: first, last: last))
+          .where(
+            (t) =>
+                sources.containsKey(t['accountId']) &&
+                t['transferNature'] == 'not_transfer' &&
+                (first == null || !DateTime.parse(t['time']).isBefore(first)) &&
+                (last == null || !DateTime.parse(t['time']).isAfter(last)),
+          )
+          .toList();
 
   Future<void> reviewMovements() async {
     final choice = await options(context, 'Periksa mutasi', [
@@ -788,13 +794,18 @@ extension _Organizer on _ServerPageState {
     String name,
     String path, {
     required bool group,
+    DateTime? first,
+    DateTime? last,
   }) async {
-    final recent = await recentPersonal();
+    final recent = await recentPersonal(first: first, last: last);
     if (!mounted) return;
     final minimum = group ? 2 : 1;
+    final period = first != null || last != null;
     if (recent.length < minimum) {
       warn(
-        'Perlu minimal $minimum transaksi pribadi selain transfer pada halaman pertama jurnal.',
+        period
+            ? 'Belum ada transaksi pribadi yang dapat dipilih pada periode ini.'
+            : 'Perlu minimal $minimum transaksi pribadi selain transfer pada halaman pertama jurnal.',
       );
       return;
     }
@@ -804,7 +815,9 @@ extension _Organizer on _ServerPageState {
       name,
       (c) => [
         txt(
-          'Pilih minimal $minimum transaksi dari halaman pertama jurnal. Transfer dikecualikan.',
+          period
+              ? 'Pilih transaksi pribadi pada periode pelacak.'
+              : 'Pilih minimal $minimum transaksi dari halaman pertama jurnal. Transfer dikecualikan.',
           13,
           muted,
         ),

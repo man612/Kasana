@@ -139,6 +139,8 @@ class ServerBook {
     String? payee,
     DateTime? month,
     DateTime? day,
+    DateTime? first,
+    DateTime? last,
   }) async {
     final query = Uri(
       queryParameters: {
@@ -149,6 +151,8 @@ class ServerBook {
         'billCandidateFor': ?billCandidateFor,
         'payeeIds': ?payee,
         ..._journalFilters(search: search, bank: bank, month: month, day: day),
+        if (first != null) 'from': first.toUtc().toIso8601String(),
+        if (last != null) 'to': last.toUtc().toIso8601String(),
       },
     ).query;
     return rowsOf(await session.request('/transactions?$query'));

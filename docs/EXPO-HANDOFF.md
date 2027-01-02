@@ -2,6 +2,12 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · periode pelacak pengeluaran manual
+
+Di **Pelacak pengeluaran**, tanggal mulai dan selesai bisa diisi saat membuat pelacak atau ditinjau kembali melalui **Atur periode**. Tanggal mengikuti zona buku dan mencakup seluruh hari terakhir. Pilihan mutasi pribadi memakai rentang yang tersimpan. Ringkasan tetap menampilkan mutasi yang sudah tertaut.
+
+Analisis, uji widget 320 dan 393 dp, API sintetis, typecheck dan lint lulus. Uji WIT membedakan transaksi pada 14.59.59,999 dan 15.00 UTC, memeriksa pengulangan perubahan, penolakan tinjauan sesi lain dan penolakan akses pihak lain. Berikutnya, tampilkan rincian arus menurut periode pelacak. Saran berbasis AI tetap ditunda.
+
 ## Flutter · batas total periode antar buku
 
 Di **Anggaran kategori → pilih periode → Batas total periode**, tetapkan plafon rupiah bulanan di server atau salin plafon antara server dan perangkat dengan tinjauan. Penyelarasan memerlukan zona sama dan pasangan seluruh rekening perangkat ke rekening anggaran. Nilai nol berarti tanpa batas. Batas kategori tersimpan tersendiri.

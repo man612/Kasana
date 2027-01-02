@@ -10,6 +10,7 @@ import createTrackerLine from '@controllers/trackers/lines/create-line';
 import deleteTrackerLine from '@controllers/trackers/lines/delete-line';
 import updateTrackerLine from '@controllers/trackers/lines/update-line';
 import removeTransactionsFromTracker from '@controllers/trackers/remove-transactions-from-tracker';
+import reviewPeriod from '@controllers/trackers/review-period';
 import getTrackerSuggestions from '@controllers/trackers/suggestions/get-suggestions';
 import {
   acceptSuggestions,
@@ -35,6 +36,7 @@ router.get('/:id/spending-stats', getTrackerSpendingStats);
 router.get('/:id/suggestions', getTrackerSuggestions);
 router.post('/', blockDemoUsers, checkBaseCurrencyLock, createTracker);
 router.put('/:id', blockDemoUsers, checkBaseCurrencyLock, editTracker);
+router.put('/:id/review-period', blockDemoUsers, checkBaseCurrencyLock, reviewPeriod);
 router.patch('/:id/archive', blockDemoUsers, checkBaseCurrencyLock, archiveTracker);
 router.delete('/:id', blockDemoUsers, checkBaseCurrencyLock, deleteTracker);
 router.post('/:id/duplicate', blockDemoUsers, checkBaseCurrencyLock, duplicateTracker);
