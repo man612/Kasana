@@ -2,6 +2,10 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Jeda Yasman · serah terima inventaris
+
+Yasman meminta menyimpan hasil di GitHub dan menghentikan sesi ini agar AI lain bisa melanjutkan. Kode terakhir [fcf1c091](https://github.com/man612/Kasana/commit/fcf1c09125c0220188783f762554d3903b25d879) sudah diverifikasi di cabang Flutter. [CI untuk commit itu](https://github.com/man612/Kasana/actions/runs/53303591757) masih berjalan saat serah terima. Penerus memeriksa hasil CI dan APK lalu melanjutkan koreksi jadwal kompleks sesuai matriks. Samakan HEAD lokal dengan GitHub terlebih dahulu.
+
 ## Flutter · nilai inventaris kendaraan
 
 Lanjutan dari [e680159e](https://github.com/man612/Kasana/commit/e680159e63b136561b5fbe30d493309bab86ea8f). **Rencana, aset dan pengaturan → Kendaraan** menampilkan nilai tercatat, harga dan tanggal beli, odometer, serta riwayat penyesuaian di zona buku. Formulir mendukung kendaraan bermotor, sepeda, perahu dan alat berat. Tinjauan perubahan nilai membandingkan nilai saat ini, nilai baru dan selisih. Server memeriksa versi dan nilai sebelum mencatat penyesuaian di jurnal kendaraan. Nominal di buku, jurnal dan ekspor menyimpan presisi sen.
