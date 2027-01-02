@@ -30,6 +30,7 @@ Modifikasi LAJUR berasal dari proyek MoneyMatter. AGPL-3.0-only sesuai LICENSE d
 - [Pembukaan buku](lib/data/protected.dart) mensyaratkan SQLCipher 4. Kunci acak per instalasi disimpan di Flutter Secure Storage. Aplikasi menolak membuka file terenkripsi bila kunci tidak tersedia. Menghapus penyimpanan aman bisa membuat buku tidak dapat dibuka lagi. Jangan uji dengan data nyata.
 - Sebelum Drift membaca buku lama, proses awal mengekspor SQLite versi 1 atau 2 ke file terenkripsi sementara. Salinan dibuka ulang, lalu integritas, jumlah baris, versi dan kunci asing diperiksa sebelum penggantian file pada direktori yang sama. Tidak ada klaim penghapusan fisik jejak data lama. [Tes host](test/protected_test.dart) memakai brankas memori. Lisensi [SQLCipher](assets/licenses/SQLCipher.txt) dan [OpenSSL](assets/licenses/OpenSSL.txt) menyertai build.
 - **Analisis** menampilkan perbandingan pemasukan dan pengeluaran dengan bulan sebelumnya menurut rekening, kategori atau pembayaran. Transfer internal dikeluarkan. **Simulasi investasi** menghitung setoran akhir bulan dan target biaya hidup. Angka simulasi tidak ditulis ke buku. [Uji perhitungan](test/insights_test.dart).
+- Di **Perbandingan arus kas**, **Ubah rentang** memakai dua tanggal inklusif dalam zona buku. Pembanding adalah rentang sebelumnya dengan jumlah hari yang sama. **Ekspor CSV** menyalin total per kelompok dan rentang ke papan klip setelah konfirmasi.
 
 ### Portofolio investasi
 

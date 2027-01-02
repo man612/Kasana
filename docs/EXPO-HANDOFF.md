@@ -1,5 +1,11 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · perbandingan arus kas lokal dan CSV
+
+Lanjutan dari [7462621d7](https://github.com/man612/Kasana/commit/7462621d7c1b0305e7699ad758dfa21493d6152d). [CI pendorong kekayaan lulus](https://github.com/man612/Kasana/actions/runs/53220165566). Di **Analisis → Perbandingan arus kas**, tanggal pilihan dibandingkan dengan rentang sebelumnya yang sama panjang. Kelompok rekening, kategori dan pembayaran tetap tersedia. Hasil bisa disalin ke papan klip sebagai CSV setelah konfirmasi.
+
+Uji widget 320 dan 393 dp mencakup batas tengah malam WIT dan tahun, transfer, rentang terbalik, batal, kutipan CSV dan kembali ke bulan. Ekspor berupa ringkasan agregat. Penyimpanan ke berkas dan uji perangkat masih terbuka.
+
 ## Flutter · rentang dan pendorong kekayaan
 
 Lanjutan dari [eb80604f3](https://github.com/man612/Kasana/commit/eb80604f3cc607a6a3fa0e17d27fd207f79ac9fa). [CI checkpoint lulus](https://github.com/man612/Kasana/actions/runs/53218426825). **Kekayaan bersih** kini menerima rentang laporan sampai 24 bulan kalender. **Lihat pendorong** memuat arus bersih, perubahan harga, dividen, biaya dan hasil per portofolio dari API yang sudah ada. Tanggal mengikuti periode laporan server. Nominal pecahan dipertahankan sampai dua desimal. Peringatan harga dan kurs ditampilkan secara terpisah.

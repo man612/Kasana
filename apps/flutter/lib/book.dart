@@ -57,6 +57,18 @@ String amount(int n) => n.abs().toString().replaceAllMapped(
 String rp(int n) => '${n < 0 ? "−" : ""}Rp${amount(n)}';
 String dateLabel(DateTime d) =>
     '${d.day} ${months[d.month - 1].substring(0, 3)} ${d.year}';
+DateTime? parseCalendarDate(Object? value) {
+  if (value is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
+    return null;
+  }
+  final date = DateTime.tryParse('${value}T00:00:00Z');
+  return date != null &&
+          date.year > 0 &&
+          date.toIso8601String().startsWith('${value}T')
+      ? date
+      : null;
+}
+
 String timeLabel(DateTime d) =>
     "${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}";
 DateTime localTime(DateTime instant, int zone) =>

@@ -16,13 +16,20 @@ enum Dimension {
 }
 
 typedef Totals = ({int income, int expense});
-Map<String, Totals> pivot(Book book, int month, Dimension by) {
+Map<String, Totals> pivot(Book book, int month, Dimension by) =>
+    pivotDays(book, book.start(month), book.start(month + 1), by);
+
+Map<String, Totals> pivotDays(
+  Book book,
+  DateTime start,
+  DateTime until,
+  Dimension by,
+) {
   final result = <String, Totals>{};
-  final start = book.start(month), end = book.start(month + 1);
   for (final line in book.lines) {
     if (line.transfer) continue;
     final date = book.local(line.at);
-    if (date.isBefore(start) || !date.isBefore(end)) continue;
+    if (date.isBefore(start) || !date.isBefore(until)) continue;
     final key = switch (by) {
       Dimension.bank => book.accounts[line.bank].name,
       Dimension.category => categories[line.category],
@@ -47,6 +54,132 @@ class Comparison extends StatefulWidget {
 
 class _ComparisonState extends State<Comparison> {
   Dimension by = Dimension.category;
+  DateTimeRange? selected;
+  static const _day = Duration(days: 1);
+  static String _date(DateTime value) =>
+      value.toIso8601String().substring(0, 10);
+
+  @override
+  void didUpdateWidget(Comparison oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.month != widget.month) selected = null;
+  }
+
+  Future<void> changeRange() async {
+    final book = widget.book;
+    final latest = DateTime.utc(
+      book.current.year,
+      book.current.month,
+      book.current.day,
+    );
+    final monthEnd = book.start(widget.month + 1).subtract(_day);
+    var start = _date(selected?.start ?? book.start(widget.month));
+    var end = _date(
+      selected?.end ?? (monthEnd.isAfter(latest) ? latest : monthEnd),
+    );
+    final key = GlobalKey<FormState>();
+    final range = await sheet<DateTimeRange>(
+      context,
+      'Rentang arus kas',
+      (c) => [
+        txt('Masukkan tanggal dalam format YYYY-MM-DD.', 13, muted),
+        Form(
+          key: key,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              gap(12),
+              TextFormField(
+                key: const ValueKey('comparison-from'),
+                initialValue: start,
+                decoration: const InputDecoration(labelText: 'Tanggal awal'),
+                onChanged: (value) => start = value.trim(),
+                validator: (_) => parseCalendarDate(start) == null
+                    ? 'Periksa tanggal awal.'
+                    : null,
+              ),
+              gap(10),
+              TextFormField(
+                key: const ValueKey('comparison-to'),
+                initialValue: end,
+                decoration: const InputDecoration(labelText: 'Tanggal akhir'),
+                onChanged: (value) => end = value.trim(),
+                validator: (_) {
+                  final from = parseCalendarDate(start),
+                      to = parseCalendarDate(end);
+                  if (to == null || to.isAfter(latest)) {
+                    return 'Periksa tanggal akhir.';
+                  }
+                  if (from != null && to.isBefore(from)) {
+                    return 'Tanggal akhir mendahului tanggal awal.';
+                  }
+                  if (from != null &&
+                      from.subtract(to.difference(from) + _day).year < 1) {
+                    return 'Periksa rentang pembanding.';
+                  }
+                  return null;
+                },
+              ),
+              gap(16),
+              LajurAction('Terapkan rentang', () {
+                if (key.currentState!.validate()) {
+                  Navigator.pop(
+                    c,
+                    DateTimeRange(
+                      start: parseCalendarDate(start)!,
+                      end: parseCalendarDate(end)!,
+                    ),
+                  );
+                }
+              }),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (mounted && range != null) setState(() => selected = range);
+  }
+
+  Future<void> copyComparison(
+    List<({DateTime from, DateTime until, Map<String, Totals> values})> periods,
+  ) async {
+    final dimension = by.name;
+    final approved = await sheet<bool>(
+      context,
+      'Salin CSV perbandingan',
+      (c) => [
+        txt(
+          'Ringkasan ${dimension.toLowerCase()} akan disalin ke papan klip.',
+          14,
+        ),
+        gap(12),
+        LajurAction('Salin CSV', () => Navigator.pop(c, true)),
+      ],
+    );
+    if (approved != true || !mounted) return;
+    final csv = [
+      'Tanggal awal;Tanggal akhir;Dimensi;Kelompok;Pemasukan (Rp);Pengeluaran (Rp)',
+      for (final period in periods)
+        for (final key in period.values.keys.toList()..sort())
+          '${_date(period.from)};${_date(period.until.subtract(_day))};${csvCell(dimension)};${csvCell(key)};${period.values[key]!.income};${period.values[key]!.expense}',
+    ].join('\n');
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await Clipboard.setData(ClipboardData(text: csv));
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Ringkasan CSV disalin.')),
+        );
+      }
+    } on PlatformException {
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Ringkasan CSV belum tersalin.')),
+        );
+      }
+    }
+  }
+
   Widget amountCell(int value, bool positive) => value == 0
       ? txt('—', 13, muted)
       : figure(
@@ -57,17 +190,42 @@ class _ComparisonState extends State<Comparison> {
   @override
   Widget build(BuildContext context) {
     final book = widget.book, month = widget.month;
-    final current = pivot(book, month, by);
-    final last = pivot(book, month - 1, by);
+    final range = selected;
+    final start = range?.start ?? book.start(month);
+    final end = range?.end.add(_day) ?? book.start(month + 1);
+    final before = range == null
+        ? book.start(month - 1)
+        : start.subtract(end.difference(start));
+    final current = pivotDays(book, start, end, by);
+    final last = pivotDays(book, before, start, by);
+    final labels = range == null
+        ? [book.period(month), book.period(month - 1)]
+        : [
+            '${dateLabel(start)} – ${dateLabel(end.subtract(_day))}',
+            '${dateLabel(before)} – ${dateLabel(start.subtract(_day))}',
+          ];
+    final rowLabels = range == null
+        ? [
+            for (final d in [start, before])
+              months[d.month - 1].substring(0, 3),
+          ]
+        : ['Pilihan', 'Sebelum'];
     final keys = {...current.keys, ...last.keys}.toList()..sort();
     return group([
       gap(12),
       txt('Perbandingan arus kas', 16, white, 660),
       gap(4),
-      txt(
-        '${book.period(month)} dibanding ${book.period(month - 1)} · Tanpa transfer',
-        12,
-        muted,
+      txt('${labels[0]} dibanding ${labels[1]} · Tanpa transfer', 12, muted),
+      Wrap(
+        spacing: 6,
+        children: [
+          TextButton(onPressed: changeRange, child: const Text('Ubah rentang')),
+          if (range != null)
+            TextButton(
+              onPressed: () => setState(() => selected = null),
+              child: const Text('Pakai pilihan bulan'),
+            ),
+        ],
       ),
       gap(12),
       Container(
@@ -102,16 +260,26 @@ class _ComparisonState extends State<Comparison> {
         gap(16),
         Row(
           children: [
-            const SizedBox(width: 48),
-            Expanded(child: txt('Masuk', 12, muted)),
+            const SizedBox(width: 60),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: txt('Masuk', 12, muted),
+              ),
+            ),
             gap(6),
-            Expanded(child: txt('Keluar', 12, muted)),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: txt('Keluar', 12, muted),
+              ),
+            ),
           ],
         ),
       ],
       if (keys.isEmpty) ...[
         gap(14),
-        txt('Belum ada arus kas pada kedua bulan.', 13, muted),
+        txt('Belum ada arus kas pada kedua periode.', 13, muted),
       ],
       for (final key in keys) ...[
         gap(16),
@@ -122,24 +290,33 @@ class _ComparisonState extends State<Comparison> {
             padding: const EdgeInsets.only(bottom: 6),
             child: Row(
               children: [
-                SizedBox(
-                  width: 48,
-                  child: txt(
-                    months[book.start(month - data.$1).month - 1].substring(
-                      0,
-                      3,
-                    ),
-                    12,
-                    muted,
+                SizedBox(width: 60, child: txt(rowLabels[data.$1], 12, muted)),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: amountCell(data.$2?.income ?? 0, true),
                   ),
                 ),
-                Expanded(child: amountCell(data.$2?.income ?? 0, true)),
                 gap(6),
-                Expanded(child: amountCell(data.$2?.expense ?? 0, false)),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: amountCell(data.$2?.expense ?? 0, false),
+                  ),
+                ),
               ],
             ),
           ),
       ],
+      if (keys.isNotEmpty)
+        TextButton.icon(
+          onPressed: () => copyComparison([
+            (from: start, until: end, values: current),
+            (from: before, until: start, values: last),
+          ]),
+          icon: const Icon(Icons.copy, size: 16),
+          label: const Text('Ekspor CSV'),
+        ),
       gap(12),
     ]);
   }

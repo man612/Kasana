@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lajur/book.dart';
@@ -9,6 +10,114 @@ import 'package:lajur/insights.dart';
 import 'package:lajur/main.dart';
 
 void main() {
+  for (final width in [320, 393]) {
+    testWidgets('Rentang WIT dan CSV arus kas di $width dp', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(width.toDouble(), 720);
+      addTearDown(t.view.reset);
+      const january = '2027-01-01', end = '2027-01-03';
+      final midnight = DateTime.utc(2026, 12, 31, 15);
+      final book =
+          Book(
+                accounts: const [
+                  Account('Kas "Pusat"; A', 0, 0),
+                  Account('Saku', 0, 1),
+                ],
+                now: DateTime.utc(2027, 1, 5, 12),
+                zone: 2,
+              )
+              .post(Line('Masuk', 30000, 3, 0, midnight, 'Tunai'))
+              .post(
+                Line(
+                  'Keluar',
+                  -8000,
+                  0,
+                  0,
+                  midnight.subtract(const Duration(milliseconds: 1)),
+                  'QRIS',
+                ),
+              )
+              .post(
+                Line(
+                  'Di luar',
+                  -6000,
+                  0,
+                  0,
+                  midnight.add(const Duration(days: 3)),
+                  'Tunai',
+                ),
+              )
+              .post(
+                Line(
+                  'Transfer',
+                  -12000,
+                  4,
+                  0,
+                  midnight,
+                  'Transfer bank',
+                  destination: 1,
+                ),
+              );
+      final messenger = t.binding.defaultBinaryMessenger;
+      String? copied;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = call.arguments['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: Comparison(book, today)),
+          ),
+        ),
+      );
+      Future<void> choose(String label) async {
+        final target = find.text(label).last;
+        await t.ensureVisible(target);
+        await t.pumpAndSettle();
+        await t.tap(target);
+        await t.pumpAndSettle();
+      }
+
+      await choose('Ubah rentang');
+      await t.enterText(find.byKey(const ValueKey('comparison-from')), january);
+      await t.enterText(
+        find.byKey(const ValueKey('comparison-to')),
+        '2026-12-31',
+      );
+      await choose('Terapkan rentang');
+      expect(
+        find.text('Tanggal akhir mendahului tanggal awal.'),
+        findsOneWidget,
+      );
+      await t.enterText(find.byKey(const ValueKey('comparison-to')), end);
+      await choose('Terapkan rentang');
+      await choose('Rekening');
+      expect(find.text('+Rp30.000'), findsOneWidget);
+      expect(find.text('−Rp8.000'), findsOneWidget);
+      expect(find.text('−Rp6.000'), findsNothing);
+      expect(find.text('−Rp12.000'), findsNothing);
+      await choose('Ekspor CSV');
+      expect(copied, isNull);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(copied, isNull);
+      await choose('Ekspor CSV');
+      await choose('Salin CSV');
+      expect(copied!.split('\n').skip(1), [
+        '$january;$end;"Rekening";"Kas ""Pusat""; A";30000;0',
+        '2026-12-29;2026-12-31;"Rekening";"Kas ""Pusat""; A";0;8000',
+      ]);
+      await choose('Pakai pilihan bulan');
+      expect(find.text('−Rp6.000'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
   test('Perbandingan mengikuti batas tahun WIT, transfer netral', () {
     final t = DateTime.utc(2026, 12, 31, 15);
     final book =

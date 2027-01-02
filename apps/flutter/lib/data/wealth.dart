@@ -1,4 +1,4 @@
-import '../book.dart' show rp;
+import '../book.dart' show parseCalendarDate, rp;
 import 'reviewed.dart';
 import 'server_book.dart';
 
@@ -12,7 +12,7 @@ class WealthRange {
   );
 
   factory WealthRange.parse(String start, String end, DateTime today) {
-    final from = _date(start), to = _date(end);
+    final from = parseCalendarDate(start), to = parseCalendarDate(end);
     if (from == null ||
         to == null ||
         to.isBefore(from) ||
@@ -30,20 +30,12 @@ class WealthRange {
   String get query => 'from=${dayOf(from)}&to=${dayOf(to)}&granularity=monthly';
 
   DateTime checkedDate(Object? value) {
-    final date = _date(value);
+    final date = parseCalendarDate(value);
     if (date == null || date.isBefore(from) || date.isAfter(to)) {
       throw const Refusal(502);
     }
     return date;
   }
-}
-
-DateTime? _date(Object? value) {
-  if (value is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
-    return null;
-  }
-  final date = DateTime.tryParse('${value}T00:00:00Z');
-  return date != null && date.year > 0 && dayOf(date) == value ? date : null;
 }
 
 // The report wire format has two decimal places. Check accounting identities
