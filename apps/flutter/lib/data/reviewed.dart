@@ -306,6 +306,7 @@ class ReviewedQueue {
         'stopBill',
         'resumeBill',
         'setBillAuto',
+        'editBill',
       }.contains(expected);
       final venture = expected.startsWith('venture');
       final ventureSubject = venture && (body['accounts'] as List).isEmpty;

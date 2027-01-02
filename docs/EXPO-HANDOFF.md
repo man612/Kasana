@@ -4,6 +4,12 @@
 
 Kesampingkan pengujian HP pada tahap ini. Lanjutkan pemeriksaan host, API sintetis dan CI dengan Flutter sebagai jalur utama. Prioritaskan koreksi jadwal, rekonsiliasi transaksi, penyelarasan antar buku dan fungsi wajib lain pada [matriks paritas](FLUTTER-PARITAS.md) sebelum perombakan UI/UX. Riwayat validasi Moto G45 tetap tercatat di bawah untuk tahap selanjutnya.
 
+## Flutter · penyuntingan jadwal manual
+
+Lanjutan dari [ed3554fc0](https://github.com/man612/Kasana/commit/ed3554fc03ecd23235e818f455ad5693e83600c5). **Tagihan → Ubah jadwal** meninjau nama, nominal IDR, frekuensi dan jatuh tempo pada jadwal manual yang aktif. Perubahan mempertahankan identitas periode terbuka, riwayat periode selesai dan batas jumlah pembayaran. Jatuh tempo baru harus berada sesudah periode yang sudah selesai. Tagihan otomatis dapat disunting setelah pencatatan otomatis dimatikan.
+
+Lima skenario API dan 45 uji Flutter lulus. Dua sesi memeriksa versi lama, pengulangan UUID, pemulihan bukti, tanggal periode yang sudah terpakai, perubahan frekuensi mingguan dan dua pembayaran. Saldo Rp80.000 tetap saat edit lalu turun menjadi Rp63.000 dan Rp48.000 saat pembayaran dikonfirmasi. [Tinjauan 320 dp](review-flutter-indonesia/ubah-jadwal/320-ubah-jadwal.png) dan [393 dp](review-flutter-indonesia/ubah-jadwal/393-ubah-jadwal.png). Analisis Flutter, typecheck, lint berkas terkait dan pemeriksaan inventaris lulus.
+
 ## Flutter · pindahkan kelompok impor ke Sampah
 
 Lanjutan dari [eef16a26d](https://github.com/man612/Kasana/commit/eef16a26d0129675b7b7546c90dd7a78f9079dca). Riwayat impor Flutter menawarkan pemindahan kelompok utuh dari satu rekening IDR aktif ke Sampah. Tinjau jumlah mutasi dan perubahan saldo sebelum menyimpan. Kelompok parsial dan peristiwa yang terkait transfer, refund atau pembayaran tidak menawarkan tindakan kelompok. Mutasi dapat dipulihkan melalui Sampah.
@@ -14,7 +20,7 @@ Tiga skenario API sintetis dan 43 uji Flutter lulus. API menolak perubahan versi
 
 Lanjutan dari [6a0c7505c](https://github.com/man612/Kasana/commit/6a0c7505ca906e991e9dff73f6b8a514032c6d0c). **Rencana, aset dan pengaturan → Kontribusi investasi** menampilkan setoran dikurangi penarikan portofolio server IDR. Pilih rentang sampai 24 bulan lalu buka periode untuk melihat rincian portofolio dan sisa pemasukan. Perpindahan antarportofolio dan hasil pasar dikecualikan sesuai kontrak laporan. Pendorong kekayaan dan kontribusi kini memakai zona pilihan yang sama saat mengelompokkan pemasukan dan pengeluaran pengguna.
 
-Empat skenario API sintetis, 27 uji unit backend dan 34 uji widget server lulus. Uji API mencocokkan setoran Rp1.250,75, penarikan Rp250,25, mutasi sebelum dan sesudah tengah malam WIT, refund lintas hari dan isolasi pemilik. [Draf tampilan 320 dan 393 dp](../DESIGN.md#draf-flutter--kontribusi-investasi-tercatat) masih menunggu tinjauan perangkat.
+Empat skenario API sintetis, 27 uji unit backend, 34 uji widget server dan [CI Android](https://github.com/man612/Kasana/actions/runs/53295200333) lulus. Uji API mencocokkan setoran Rp1.250,75, penarikan Rp250,25, mutasi sebelum dan sesudah tengah malam WIT, refund lintas hari dan isolasi pemilik. [Draf tampilan 320 dan 393 dp](../DESIGN.md#draf-flutter--kontribusi-investasi-tercatat).
 
 ## Flutter · ekspor rekonsiliasi kekayaan
 

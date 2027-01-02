@@ -44,6 +44,131 @@ class _DropReceipt extends Loopback {
 }
 
 void main() {
+  test(
+    'Edit jadwal terbatas, versi dua sesi dan bukti setelah respons hilang',
+    () async {
+      const uuid = Uuid();
+      final vault = Memory(), wire = _DropReceipt();
+      ServerSession open(Memory storage, [Loopback? adapter]) {
+        final client = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          storage,
+          adapter: adapter ?? Loopback(),
+        );
+        addTearDown(client.close);
+        return client;
+      }
+
+      var api = open(vault, wire);
+      final peer = open(Memory());
+      final email = '${uuid.v4()}@example.test', password = uuid.v4();
+      await api.login(email, password, name: 'Uji edit jadwal');
+      await peer.login(email, password);
+      final source =
+          (await api.exchange(
+                '/accounts',
+                body: {
+                  'name': 'Kas uji',
+                  'initialBalance': 80000,
+                  'currencyCode': 'IDR',
+                  'accountCategory': 'cash',
+                },
+              ))['id']
+              as String;
+      Future<ServerBook> load() => ServerBook.load(api);
+      Future<Json> bill() async =>
+          rowsOf(await api.request('/subscriptions')).single;
+      Matcher status(int code) =>
+          throwsA(isA<Refusal>().having((e) => e.status, 'status', code));
+      Future<Json> post(ServerSession client, Json command) => client.exchange(
+        '/transactions/reviewed',
+        body: command['body'],
+        key: command['key'],
+      );
+      var book = await load();
+      final firstDay = dayOf(book.now.add(const Duration(days: 3)));
+      final moved = book.now.add(const Duration(days: 5));
+      final nextDue = dayOf(moved);
+      await book.submit(
+        book.createBill(
+          source: source,
+          name: 'Tagihan awal',
+          amount: 25000,
+          frequency: 'monthly',
+          due: firstDay,
+          maxOccurrences: 2,
+        ),
+      );
+      final original = await bill();
+      final change = book.editBill(
+        original,
+        name: 'Tagihan berubah',
+        amount: 17000,
+        frequency: 'weekly',
+        due: nextDue,
+      );
+      final stale = book.editBill(
+        original,
+        name: 'Nama lama',
+        amount: 18000,
+        frequency: 'weekly',
+        due: nextDue,
+      );
+      wire.loseSchedule = true;
+      await expectLater(book.submit(change), status(503));
+      api.close();
+      api = open(vault);
+      expect(await api.restore(), true);
+      expect(await api.queue.checkReceipts(api.exchange), ['editBill']);
+      await expectLater(post(peer, stale), status(409));
+      expect((await post(peer, change))['ids'], [original['id']]);
+      final edited = await bill();
+      expect(edited['name'], 'Tagihan berubah');
+      expect(edited['expectedAmount'], 17000);
+      expect(edited['frequency'], 'weekly');
+      expect(edited['currentPeriod']['id'], original['currentPeriod']['id']);
+      expect(edited['currentPeriod']['dueDate'], nextDue);
+      expect(edited['maxOccurrences'], 2);
+      book = await load();
+      expect(book.total, 80000);
+      expect(await book.journal(), isEmpty);
+      await BillCheck.submit(book, edited, pay: true);
+      final openPeriod = await bill();
+      final advanced = dayOf(moved.add(const Duration(days: 7)));
+      expect(openPeriod['currentPeriod']['dueDate'], advanced);
+      book = await load();
+      expect(book.total, 63000);
+      final consumedDate = book.editBill(
+        openPeriod,
+        name: 'Bentrok',
+        amount: 15000,
+        frequency: 'weekly',
+        due: nextDue,
+      );
+      await expectLater(post(api, consumedDate), status(409));
+      await book.submit(
+        book.editBill(
+          openPeriod,
+          name: 'Periode kedua',
+          amount: 15000,
+          frequency: 'monthly',
+          due: advanced,
+        ),
+      );
+      final second = await bill();
+      expect(second['currentPeriod'], openPeriod['currentPeriod']);
+      expect(second['paidPeriodsCount'], 1);
+      expect((await load()).total, 63000);
+      await BillCheck.submit(await load(), second, pay: true);
+      final done = await bill();
+      expect(done['completedAt'], isNotNull);
+      expect((await load()).total, 48000);
+      expect(book.canEditBill(done), false);
+      await api.logout();
+      await peer.logout();
+    },
+  );
+
   test('Jadwal dua periode dan pencatatan otomatis berizin', () async {
     const uuid = Uuid();
     final vault = Memory();

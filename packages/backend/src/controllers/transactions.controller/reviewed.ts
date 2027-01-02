@@ -117,6 +117,20 @@ const commandSchema = z.discriminatedUnion('operation', [
   }),
   z.strictObject({
     ...review,
+    operation: z.literal('editBill'),
+    accounts: z.tuple([]),
+    rows: review.rows.length(0),
+    payload: z.strictObject({
+      ...scheduleTarget,
+      name: z.string().trim().min(1).max(200),
+      amount: rupiah.positive(),
+      frequency: z.enum(SUBSCRIPTION_FREQUENCIES),
+      newDue: dateBound(),
+      zone: z.enum(['WIB', 'WITA', 'WIT']),
+    }),
+  }),
+  z.strictObject({
+    ...review,
     operation: z.literal('configure'),
     payload: z.strictObject({ before: settings, after: settings }),
   }),

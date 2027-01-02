@@ -224,6 +224,36 @@ extension ScheduleBook on ServerBook {
     });
   }
 
+  bool canEditBill(Json row) =>
+      row['isActive'] == true &&
+      _manualBill(row) &&
+      const {'upcoming', 'overdue'}.contains(row['currentPeriod']['status']) &&
+      billFrequencies.containsKey(row['frequency']);
+
+  Json editBill(
+    Json row, {
+    required String name,
+    required int amount,
+    required String frequency,
+    required String due,
+  }) {
+    if (!canEditBill(row) ||
+        name.trim().isEmpty ||
+        name.trim().length > 200 ||
+        amount < 1 ||
+        amount > 999999999999 ||
+        !billFrequencies.containsKey(frequency)) {
+      throw const Refusal(422);
+    }
+    return _changeBill(row, 'editBill', {
+      'name': name.trim(),
+      'amount': amount,
+      'frequency': frequency,
+      'newDue': _date(due),
+      'zone': zones[zone],
+    });
+  }
+
   Json _changeBill(Json row, String operation, [Json extra = const {}]) {
     if (row['userId'] != session.owner.actor) throw const Refusal(403);
     if (row['paymentVersion'] is! String || row['updatedAt'] is! String) {

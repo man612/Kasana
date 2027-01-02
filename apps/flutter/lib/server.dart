@@ -455,6 +455,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
           'stopBill' => 'Menghentikan jadwal',
           'resumeBill' => 'Mengaktifkan jadwal',
           'setBillAuto' => 'Mengubah pencatatan otomatis',
+          'editBill' => 'Mengubah jadwal tagihan',
           'ventureInitial' => 'Mencatat investasi awal',
           'ventureValuation' => 'Mencatat valuasi',
           'ventureCash' => 'Mencatat arus investasi',

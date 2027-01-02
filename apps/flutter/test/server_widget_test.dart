@@ -833,6 +833,22 @@ class _Fixture implements HttpClientAdapter {
           };
           break;
         }
+        if (body['operation'] == 'editBill') {
+          expectSync(body['accounts'], []);
+          expectSync(body['rows'], []);
+          expectSync(body['payload']['bill'], 'net');
+          expectSync(body['payload']['amount'], 2750);
+          expectSync(body['payload']['due'], '2099-02-12');
+          expectSync(body['payload']['newDue'], '2099-02-14');
+          expectSync(body['payload']['zone'], 'WIT');
+          posts++;
+          result = {
+            'command': body['command'],
+            'operation': 'editBill',
+            'ids': ['net'],
+          };
+          break;
+        }
         if (correction) {
           expectSync(body['operation'], posts == 0 ? 'linkBill' : 'reopenBill');
           expectSync(body['rows'].single['id'], 'from-server');
@@ -1913,6 +1929,58 @@ void main() {
         expect(fixture.billAutomatic, false);
         expect(fixture.balance, 50000);
         expect(t.takeException(), isNull);
+      });
+      testWidgets('Tinjau perubahan jadwal terbatas di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()..occurrenceCap = 2;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        final shot = GlobalKey();
+        await t.pumpWidget(page(shot, ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> edit() async {
+          await choose('Rencana, aset dan pengaturan');
+          await choose('Tagihan');
+          await choose('Internet');
+          await choose('Ubah jadwal');
+          await t.enterText(
+            find.byKey(const ValueKey('remote-amount')),
+            '2750',
+          );
+          await t.enterText(
+            find.byKey(const ValueKey('remote-due')),
+            '2099-02-14',
+          );
+          await choose('Periksa perubahan');
+        }
+
+        await choose('Masuk');
+        await edit();
+        expect(find.text('Rp2.750'), findsOneWidget);
+        expect(find.text('Nominal sebelumnya'), findsOneWidget);
+        expect(find.text('Jumlah periode'), findsOneWidget);
+        expect(fixture.posts, 0);
+        await capture(t, shot, width, 'ubah-jadwal');
+        await choose('Kembali');
+        expect(fixture.posts, 0);
+        await edit();
+        await choose('Simpan');
+        expect(fixture.posts, 1);
+        expect(fixture.balance, 50000);
       });
       testWidgets('Koreksi periode tanpa debit kedua $width dp', (t) async {
         t.view.devicePixelRatio = 1;

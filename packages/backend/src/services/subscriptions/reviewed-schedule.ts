@@ -11,6 +11,7 @@ import { calendarDay, type IndonesiaZone } from '@common/utils/indonesia-zone';
 import { ConflictError } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import SubscriptionPeriods from '@models/subscription-periods.model';
+import type Subscriptions from '@models/subscriptions.model';
 import { getOrCreateUserSettings } from '@services/user-settings/get-or-create-user-settings';
 
 import { createSubscription } from './create-subscription';
@@ -18,9 +19,10 @@ import { findSubscriptionOrThrow } from './helpers';
 import { paymentVersion } from './payment-version';
 import { getSubscriptionTagIds } from './subscription-tags';
 import { toggleSubscriptionActive } from './toggle-active';
+import { updateSubscription } from './update-subscription';
 
 type ScheduleReview = { bill: string; version: string; updatedAt: string; period: string | null; due: string | null };
-const scheduleOperations = ['stopBill', 'resumeBill', 'setBillAuto'] as const;
+const scheduleOperations = ['stopBill', 'resumeBill', 'setBillAuto', 'editBill'] as const;
 export function isScheduleChange(operation: string): operation is (typeof scheduleOperations)[number] {
   return scheduleOperations.some((value) => value === operation);
 }
@@ -43,6 +45,16 @@ export type ScheduleCommand =
   | {
       operation: 'setBillAuto';
       payload: ScheduleReview & { enabled: boolean; zone: IndonesiaZone; sourceName: string | null };
+    }
+  | {
+      operation: 'editBill';
+      payload: ScheduleReview & {
+        name: string;
+        amount: number;
+        frequency: SUBSCRIPTION_FREQUENCIES;
+        newDue: string;
+        zone: IndonesiaZone;
+      };
     };
 
 const changed = () => new ConflictError({ message: 'Periksa kembali jadwal tagihan.' });
@@ -53,6 +65,96 @@ async function firstOpen(subscriptionId: string) {
     order: [['dueDate', 'ASC']],
     lock: true,
   });
+}
+
+async function matchesReview(row: Subscriptions, current: SubscriptionPeriods | null, review: ScheduleReview) {
+  return (
+    row.updatedAt.toISOString() === review.updatedAt &&
+    (current?.id ?? null) === review.period &&
+    (current?.dueDate ?? null) === review.due &&
+    paymentVersion(row, await getSubscriptionTagIds({ subscriptionId: row.id })) === review.version
+  );
+}
+
+async function editSchedule(actor: number, review: Extract<ScheduleCommand, { operation: 'editBill' }>['payload']) {
+  const row = await findSubscriptionOrThrow({ id: review.bill, userId: actor, lock: true });
+  const current = await firstOpen(row.id);
+  const source =
+    row.accountId &&
+    (await Accounts.findOne({
+      where: {
+        id: row.accountId,
+        userId: actor,
+        type: ACCOUNT_TYPES.system,
+        currencyCode: 'IDR',
+        status: 'active',
+      },
+    }));
+  const [settings] = await getOrCreateUserSettings({ userId: actor });
+  const zone = settings.settings.timezone ?? 'WIB';
+  if (
+    !source ||
+    isDedicatedFlowAccountCategory(source.accountCategory) ||
+    source.accountCategory === ACCOUNT_CATEGORIES.investment ||
+    !current ||
+    !row.isActive ||
+    row.completedAt ||
+    row.autoRecord ||
+    row.notifyEmail ||
+    row.endDate ||
+    row.matchingRules?.rules?.length ||
+    row.transactionType !== TRANSACTION_TYPES.expense ||
+    row.expectedCurrencyCode !== 'IDR' ||
+    !row.expectedAmount ||
+    !Number.isSafeInteger(row.expectedAmount.toNumber()) ||
+    row.expectedAmount.toNumber() <= 0 ||
+    zone !== review.zone ||
+    (row.type !== SUBSCRIPTION_TYPES.subscription && row.type !== SUBSCRIPTION_TYPES.installment) ||
+    !(await matchesReview(row, current, review))
+  )
+    throw changed();
+
+  const dueChanged = current.dueDate !== review.newDue;
+  if (dueChanged) {
+    const consumed = await SubscriptionPeriods.findOne({
+      where: {
+        subscriptionId: row.id,
+        status: [SUBSCRIPTION_PERIOD_STATUSES.paid, SUBSCRIPTION_PERIOD_STATUSES.skipped],
+      },
+      order: [['dueDate', 'DESC']],
+    });
+    if (review.newDue < calendarDay(zone) || (consumed && review.newDue <= consumed.dueDate)) throw changed();
+  } else if (
+    row.name === review.name &&
+    row.expectedAmount.toNumber() === review.amount &&
+    row.frequency === review.frequency
+  ) {
+    throw changed();
+  }
+  const updated = await updateSubscription({
+    id: row.id,
+    userId: actor,
+    name: review.name,
+    expectedAmount: review.amount,
+    frequency: review.frequency,
+    ...(dueChanged
+      ? {
+          dueDate: review.newDue,
+          ...(row.startDate && review.newDue < row.startDate ? { startDate: review.newDue } : {}),
+        }
+      : {}),
+  });
+  const next = await firstOpen(row.id);
+  if (
+    next?.id !== current.id ||
+    next.dueDate !== review.newDue ||
+    updated.name !== review.name ||
+    updated.expectedAmount !== review.amount ||
+    updated.frequency !== review.frequency ||
+    (updated.maxOccurrences ?? null) !== (row.maxOccurrences ?? null)
+  )
+    throw changed();
+  return [row.id];
 }
 
 // The caller owns the command reservation. Period creation and the receipt commit together.
@@ -103,19 +205,16 @@ export async function applySchedule(actor: number, command: ScheduleCommand, acc
 
   // Old schedules can lack an account. Scope the transition to the owner's
   // subscription itself, never to an unrelated account or its current balance.
-  const { bill, version, updatedAt, period, due } = command.payload;
+  const { bill } = command.payload;
+  if (command.operation === 'editBill') {
+    if (accounts.length) throw changed();
+    return editSchedule(actor, command.payload);
+  }
   if (command.operation === 'setBillAuto') {
     const { enabled, zone, sourceName } = command.payload;
     const row = await findSubscriptionOrThrow({ id: bill, userId: actor, lock: true });
     const current = await firstOpen(bill);
-    if (
-      accounts.length ||
-      row.autoRecord === enabled ||
-      row.updatedAt.toISOString() !== updatedAt ||
-      paymentVersion(row, await getSubscriptionTagIds({ subscriptionId: bill })) !== version ||
-      (current?.id ?? null) !== period ||
-      (current?.dueDate ?? null) !== due
-    )
+    if (accounts.length || row.autoRecord === enabled || !(await matchesReview(row, current, command.payload)))
       throw changed();
     if (enabled) {
       const [settings] = await getOrCreateUserSettings({ userId: actor });
@@ -174,10 +273,7 @@ export async function applySchedule(actor: number, command: ScheduleCommand, acc
   if (
     accounts.length ||
     row.isActive === active ||
-    row.updatedAt.toISOString() !== updatedAt ||
-    paymentVersion(row, await getSubscriptionTagIds({ subscriptionId: bill })) !== version ||
-    (current?.id ?? null) !== period ||
-    (current?.dueDate ?? null) !== due ||
+    !(await matchesReview(row, current, command.payload)) ||
     (active &&
       (!source ||
         source.id !== row.accountId ||

@@ -254,6 +254,8 @@ extension _Bills on _ServerPageState {
           ),
         gap(6),
         for (final label in [
+          if (billCheck == null && pending.isEmpty && book.canEditBill(row))
+            'Ubah jadwal',
           if (payable && book.canCorrectBill(row)) 'Tautkan pengeluaran',
           'Riwayat periode',
           if (payable) 'Lewati',
@@ -272,6 +274,7 @@ extension _Bills on _ServerPageState {
     if (action == null || !mounted || hidden) return;
     if (action == 'Riwayat periode') return periods(row);
     if (action == 'Tautkan pengeluaran') return chooseExpense(row);
+    if (action == 'Ubah jadwal') return editBill(row);
     final pay = action == 'Bayar';
     final resume = action == 'Aktifkan lagi';
     final autoChange = action == autoAction;
@@ -325,6 +328,83 @@ extension _Bills on _ServerPageState {
           ? 'Pembayaran tercatat di buku server.'
           : 'Periode dilewati.';
     });
+  }
+
+  Future<void> editBill(Json row) async {
+    final generation = _generation;
+    final today = localTime(widget.clock(), book.zone);
+    final originalDue = row['currentPeriod']['dueDate'] as String;
+    final originalAmount = rupiah(row['expectedAmount']);
+    final current = book;
+    final fields = await _form(context, 'Ubah jadwal tagihan', {
+      'name': _Field(
+        'Nama tagihan',
+        initial: row['name'],
+        validate: (name) =>
+            name.length > 200 ? 'Nama maksimal 200 karakter.' : null,
+      ),
+      'amount': _Field(
+        'Nominal (Rp)',
+        initial: '$originalAmount',
+        numeric: true,
+      ),
+      'frequency': _Field(
+        'Frekuensi',
+        initial: row['frequency'],
+        choices: billFrequencies,
+      ),
+      'due': _Field(
+        'Jatuh tempo berikutnya',
+        initial: originalDue,
+        validate: (value) {
+          final date = parseCalendarDate(value);
+          if (date == null) return 'Gunakan format YYYY-MM-DD.';
+          if (value != originalDue && value.compareTo(dayOf(today)) < 0) {
+            return 'Pilih hari ini atau tanggal mendatang.';
+          }
+          return null;
+        },
+      ),
+    }, submit: 'Periksa perubahan');
+    if (fields == null || !mounted || !active(generation)) return;
+    final name = fields['name']!,
+        frequency = fields['frequency']!,
+        due = fields['due']!;
+    final amount = int.parse(fields['amount']!);
+    if (name == row['name'] &&
+        amount == originalAmount &&
+        frequency == row['frequency'] &&
+        due == originalDue) {
+      warn('Jadwal belum diubah.');
+      return;
+    }
+    final command = current.editBill(
+      row,
+      name: name,
+      amount: amount,
+      frequency: frequency,
+      due: due,
+    );
+    await submit(command, 'Periksa perubahan jadwal', [
+      billSummary(
+        name: name,
+        source: row['accountId'],
+        frequency: frequency,
+        due: due,
+        amount: amount,
+        state: zones[current.zone],
+        tone: corn,
+        maxOccurrences: row['maxOccurrences'] as int?,
+        paidPeriods: row['maxOccurrences'] == null
+            ? null
+            : row['paidPeriodsCount'] as int?,
+      ),
+      if (amount != originalAmount)
+        info('Nominal sebelumnya', rp(originalAmount)),
+      if (due != originalDue)
+        info('Jatuh tempo sebelumnya', _billDate(originalDue)),
+      txt('Perubahan berlaku mulai periode yang terbuka.', 13, muted),
+    ]);
   }
 
   String expenseTime(Json tx) {
