@@ -91,6 +91,8 @@ class _Fixture implements HttpClientAdapter {
   };
   int balance = 50000;
   int posts = 0;
+  int accountDetailReads = 0;
+  bool comparisonArchived = false;
   int lookups = 0;
   int checks = 0;
   List<Json>? Function(List<String>)? batch;
@@ -206,6 +208,20 @@ class _Fixture implements HttpClientAdapter {
             },
           if (vehicleCents != null) vehicleAccount,
         ];
+      case '/accounts/a1':
+        expectSync(options.method, 'GET');
+        accountDetailReads++;
+        result = {
+          'id': 'a1',
+          'userId': 1,
+          'status': comparisonArchived ? 'archived' : 'active',
+          'currencyCode': 'IDR',
+          'type': 'system',
+          'accountCategory': 'cash',
+          'name': 'Tunai',
+          'initialBalance': 51000.25,
+          'currentBalance': balance,
+        };
       case '/vehicles':
         result = [
           vehicle,
@@ -1722,6 +1738,71 @@ void main() {
         await tap(find.text('Simpan'));
         expect(fixture.ruleOrder, ['r2', 'r1']);
         expect(fixture.balance, 50000);
+      });
+      testWidgets('Bandingkan saldo antar buku di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final workspace = Workspace(
+          Book(
+            accounts: const [Account('Kas perangkat', 47000, 0)],
+            lines: [
+              Line('Pemasukan', 2000, 3, 0, DateTime.utc(2026, 12), 'Tunai'),
+            ],
+          ),
+        );
+        final container = ProviderContainer(
+          overrides: [workspaceProvider.overrideWithValue(workspace)],
+        );
+        addTearDown(container.dispose);
+        final local = container.read(bookProvider.notifier);
+        final fixture = _Fixture();
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(
+          page(GlobalKey(), ServerPage(api, local: local, hidden: false)),
+        );
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> select() async {
+          await choose('Rekening dan akses');
+          await choose('Bandingkan saldo antar buku');
+          await choose('Kas perangkat');
+          expect(find.text('Rahasia'), findsNothing);
+          await choose('Tunai');
+        }
+
+        await choose('Masuk');
+        await select();
+        expect(find.text('Perbandingan saldo'), findsOneWidget);
+        expect(find.text('Rp1.000'), findsOneWidget);
+        expect(find.text('Rp4.000,25'), findsOneWidget);
+        expect(find.text('−Rp3.000,25'), findsOneWidget);
+        expect(find.text('Rp49.000'), findsOneWidget);
+        expect(fixture.accountDetailReads, 1);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        fixture.comparisonArchived = true;
+        await select();
+        expect(find.text('Perbandingan saldo'), findsNothing);
+        expect(
+          find.text('Rekening server berubah. Muat ulang dan pilih kembali.'),
+          findsOneWidget,
+        );
+        expect(fixture.accountDetailReads, 2);
+        expect(fixture.posts, 0);
+        expect(local.current, same(workspace.initial));
       });
       testWidgets('Rincian penerima dan alias di $width dp', (t) async {
         t.view.devicePixelRatio = 1;

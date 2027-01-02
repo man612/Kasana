@@ -31,6 +31,7 @@ extension _Access on _ServerPageState {
       'Dibagikan kepada saya',
       'Sesi aktif',
       'Ubah kata sandi',
+      if (widget.local != null) 'Bandingkan saldo antar buku',
     ], -1);
     if (i == null || !mounted) return;
     try {
@@ -47,11 +48,109 @@ extension _Access on _ServerPageState {
           await sessions();
         case 5:
           await changePassword();
+        case 6:
+          await compareAccountBalances();
       }
     } catch (e) {
       if (mounted) await run(() => Future.error(e));
     }
   }
+
+  Future<void> compareAccountBalances() async {
+    final generation = _generation;
+    final local = widget.local;
+    if (local == null || !active(generation)) return;
+    final seen = local.current;
+    if (seen.accounts.isEmpty || book.usable.isEmpty) {
+      return warn('Perlu satu rekening lokal dan satu rekening server aktif.');
+    }
+    final index = await options(context, 'Pilih rekening di perangkat', [
+      for (final account in seen.accounts) account.name,
+    ], -1);
+    if (index == null || !mounted || !active(generation)) return;
+    final server = await pickItem(
+      'Pilih rekening server',
+      book.usable,
+      (a) => a['name'] as String,
+    );
+    if (server == null || !mounted || !active(generation)) return;
+    final owner = api.owner;
+    final id = server['id'] as String;
+    final row = await api.request('/accounts/${Uri.encodeComponent(id)}');
+    if (!mounted || !active(generation) || api.owner.scope != owner.scope) {
+      return;
+    }
+    if (row is! Json ||
+        row['id'] != id ||
+        row['userId'] != owner.actor ||
+        row['type'] != 'system' ||
+        row['currencyCode'] != 'IDR' ||
+        row['status'] != 'active' ||
+        row['accountCategory'] != server['accountCategory']) {
+      return warn('Rekening server berubah. Muat ulang dan pilih kembali.');
+    }
+    final fresh = local.current;
+    if (widget.local != local ||
+        index >= fresh.accounts.length ||
+        fresh.accounts[index] != seen.accounts[index]) {
+      return warn('Rekening lokal berubah. Pilih kembali.');
+    }
+
+    final openingLocal = fresh.accounts[index].opening * 100;
+    final balanceLocal = fresh.balance(index) * 100;
+    final openingServer = reportCents(row['initialBalance']);
+    final balanceServer = reportCents(row['currentBalance']);
+    final openingDiff = openingServer - openingLocal;
+    final balanceDiff = balanceServer - balanceLocal;
+    await sheet<void>(
+      context,
+      'Perbandingan saldo',
+      (c) => [
+        group(
+          [
+            txt('Selisih saldo server terhadap lokal', 13, muted),
+            figure(
+              reportRupiah(balanceDiff),
+              28,
+              balanceDiff == 0 ? white : corn,
+            ),
+            gap(8),
+            info('Selisih saldo awal', reportRupiah(openingDiff), inset: 5),
+            info(
+              'Selisih mutasi bersih',
+              reportRupiah(balanceDiff - openingDiff),
+              inset: 5,
+            ),
+          ],
+          color: raised,
+          pad: 12,
+        ),
+        gap(12),
+        _accountAmounts(
+          'Perangkat · ${fresh.accounts[index].name}',
+          openingLocal,
+          balanceLocal,
+        ),
+        gap(8),
+        _accountAmounts(
+          'Server · ${row['name']}',
+          openingServer,
+          balanceServer,
+        ),
+      ],
+    );
+  }
+
+  Widget _accountAmounts(String name, int opening, int balance) => group(
+    [
+      txt(name, 14, white, 650),
+      info('Saldo awal', reportRupiah(opening), inset: 5),
+      info('Mutasi bersih', reportRupiah(balance - opening), inset: 5),
+      info('Saldo tercatat', reportRupiah(balance), inset: 5),
+    ],
+    color: raised,
+    pad: 12,
+  );
 
   Future<void> manageAccount() async {
     final owned = rowsOf(await api.request('/accounts'))

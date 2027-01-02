@@ -43,6 +43,51 @@ class Loopback implements HttpClientAdapter {
 }
 
 void main() {
+  test('Saldo awal dan mutasi bersih rekening pribadi IDR', () async {
+    const uuid = Uuid();
+    ServerSession open() {
+      final client = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        Memory(),
+        adapter: Loopback(),
+      );
+      addTearDown(client.close);
+      return client;
+    }
+
+    final owner = open(), outsider = open();
+    await owner.login('${uuid.v4()}@example.test', uuid.v4(), name: 'Pemilik');
+    await outsider.login(
+      '${uuid.v4()}@example.test',
+      uuid.v4(),
+      name: 'Terpisah',
+    );
+    final source =
+        (await owner.exchange(
+              '/accounts',
+              body: {
+                'name': 'Kas perbandingan',
+                'initialBalance': 50000,
+                'currencyCode': 'IDR',
+                'accountCategory': 'cash',
+              },
+            ))['id']
+            as String;
+    final ledger = await ServerBook.load(owner);
+    await ledger.submit(
+      ledger.entry(
+        source: source,
+        delta: -1250,
+        note: 'Belanja uji',
+        category: ledger.categories.firstWhere((c) => c['key'] == 'food')['id'],
+      ),
+    );
+    final snapshot = await owner.exchange('/accounts/$source');
+    expect(snapshot['initialBalance'], 50000);
+    expect(snapshot['currentBalance'], 48750);
+    expect(await outsider.request('/accounts/$source'), isNull);
+  });
+
   test(
     'Valuasi inventaris memeriksa versi dan mencatat selisih persis',
     () async {

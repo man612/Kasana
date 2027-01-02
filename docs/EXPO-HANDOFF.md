@@ -2,6 +2,12 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · bandingkan saldo rekening antar buku
+
+Di **Rekening dan akses → Bandingkan saldo antar buku**, pilih satu rekening perangkat dan satu rekening biasa IDR milik sendiri di server. Ringkasan menampilkan selisih saldo tercatat dan memerinci bagian dari saldo awal serta mutasi bersih. Rekening server dibaca ulang saat dipilih. Perbandingan bersifat baca-saja.
+
+Uji widget 320 dan 393 dp memeriksa selisih Rp1.000 dari saldo awal Rp4.000,25 dan mutasi bersih −Rp3.000,25. Rekening yang diarsipkan setelah daftar dimuat ditolak. API sintetis memeriksa saldo awal Rp50.000, saldo tercatat Rp48.750 dan penolakan akses pengguna lain. Berikutnya, lanjutkan pembagian target tabungan server ke beberapa rekening.
+
 ## Flutter · perpanjang cicilan yang sudah selesai
 
 Di **Tagihan → Riwayat periode → Tambah periode**, tentukan periode tambahan dan tinjau total baru, sisa, rekening dan tanggal jatuh tempo berikutnya. Server melanjutkan frekuensi serta patokan tanggal yang sudah tersimpan. Setelah persetujuan, satu periode baru dibuka. Riwayat pembayaran dan jurnal tetap utuh.
