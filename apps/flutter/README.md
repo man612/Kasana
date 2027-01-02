@@ -132,6 +132,8 @@ Di **Buku server → Rencana, aset dan pengaturan → Tagihan**, pilih **Tambah*
 
 Di **Rencana, aset dan pengaturan → Kekayaan bersih**, pilih **Ubah rentang** untuk laporan bulanan sampai 24 bulan. **Lihat pendorong** memakai tanggal yang sama dan merinci arus kas bersih serta hasil investasi dari perubahan harga, dividen, biaya dan pajak. Angka hasil per portofolio mengikuti API server. Perhatikan peringatan harga atau kurs bila laporan memakai perkiraan.
 
+Di **Rekonsiliasi → Ekspor ringkasan CSV**, periksa rentang, zona dan jumlah periode. Simpan berkas di Android atau salin ke papan klip. CSV memakai nominal, sisa perubahan dan penanda perkiraan dari laporan yang ditampilkan.
+
 Buka nominal lalu pilih **Ringkasan server**. Laporan dibaca saat dibuka, tanpa menambahkan saldo server ke saldo perangkat. Kekayaan bersih mengikuti penjumlahan aset dan kewajiban bertanda pada laporan enam bulan. Warna dan angka menunjukkan arah nilai, sedangkan panjang batang menunjukkan besarnya. Acuan harga yang tidak lengkap ditandai.
 
 Rekening tunai mencakup rekening aktif milik sendiri yang masuk statistik. Tersedia hingga lima rencana pribadi selain transfer dari halaman pertama dan lima tagihan aktif terjadwal. Rencana dan tagihan tidak ditambahkan ke saldo. Tutup dan buka kembali untuk memperbarui angka.

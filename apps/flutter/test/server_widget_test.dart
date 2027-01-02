@@ -1640,9 +1640,10 @@ void main() {
           adapter: fixture,
         );
         addTearDown(api.close);
+        final shot = GlobalKey();
         await t.pumpWidget(
           page(
-            GlobalKey(),
+            shot,
             ServerPage(
               api,
               hidden: false,
@@ -1662,6 +1663,7 @@ void main() {
         await choose('Masuk');
         await choose('Rencana, aset dan pengaturan');
         await choose('Kekayaan bersih');
+        expect(find.text('Ekspor ringkasan CSV'), findsNothing);
         expect(find.text('Rp50.000,25'), findsOneWidget);
         expect(find.text('−Rp10.000,25'), findsOneWidget);
         await choose('Ubah rentang');
@@ -1694,6 +1696,38 @@ void main() {
         expect(find.text('−Rp40'), findsOneWidget);
         expect(find.text('Rp40'), findsOneWidget);
         expect(find.text('Sisa perubahan'), findsOneWidget);
+        const documents = MethodChannel('id.lajur.lab.lajur/csv');
+        final messenger = t.binding.defaultBinaryMessenger;
+        var attempts = 0;
+        messenger.setMockMethodCallHandler(documents, (call) async {
+          expect(call.method, 'save');
+          expect(call.arguments['name'], 'LAJUR-rekonsiliasi-kekayaan.csv');
+          final csv = utf8
+              .decode(call.arguments['bytes'] as Uint8List)
+              .split('\n');
+          expect(csv, hasLength(2));
+          expect(
+            csv.first,
+            contains('Sisa perubahan (Rp);Harga perkiraan;Kurs perkiraan'),
+          );
+          expect(
+            csv.last,
+            '2027-01-10;2027-01-25;WIT;49900.25;50000.25;100.00;200.00;100.00;100.00;0.00;-40.00;40.00;0.00;0.00;0.00;Tidak;Tidak',
+          );
+          return ++attempts > 1;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(documents, null));
+        await choose('Ekspor ringkasan CSV');
+        expect(attempts, 0);
+        expect(find.text('Ekspor rekonsiliasi kekayaan'), findsOneWidget);
+        await capture(t, shot, width, 'ekspor-kekayaan');
+        await choose('Simpan berkas CSV');
+        expect(find.text('Berkas CSV disimpan.'), findsNothing);
+        expect(find.text('Rekonsiliasi kekayaan'), findsOneWidget);
+        await choose('Ekspor ringkasan CSV');
+        await choose('Simpan berkas CSV');
+        expect(attempts, 2);
+        expect(find.text('Berkas CSV disimpan.'), findsOneWidget);
         expect(t.takeException(), isNull);
       });
       testWidgets('Periksa catat otomatis untuk jadwal terbatas $width dp', (

@@ -1,6 +1,6 @@
 part of 'server.dart';
 
-enum _WealthAction { range, drivers, history, reconcile }
+enum _WealthAction { range, drivers, history, reconcile, export }
 
 extension _Wealth on _ServerPageState {
   Future<void> showWealth() async {
@@ -53,6 +53,11 @@ extension _Wealth on _ServerPageState {
                     onPressed: () => Navigator.pop(c, item),
                     child: Text(label),
                   ),
+              if (reconciliation != null)
+                TextButton(
+                  onPressed: () => Navigator.pop(c, _WealthAction.export),
+                  child: const Text('Ekspor ringkasan CSV'),
+                ),
             ],
           ),
           if (warning.missingPrices)
@@ -203,7 +208,41 @@ extension _Wealth on _ServerPageState {
         ],
       );
       if (action == null || !mounted || !active(generation)) return;
-      if (action == _WealthAction.range) {
+      if (action == _WealthAction.export && reconciliation != null) {
+        final zone = zones[current.zone];
+        final destination = await sheet<CsvDestination>(
+          context,
+          'Ekspor rekonsiliasi kekayaan',
+          (c) => [
+            txt('Ringkasan kekayaan, arus kas dan selisih per periode.', 14),
+            info(
+              'Rentang',
+              '${dateLabel(range.from)} – ${dateLabel(range.to)}',
+              inset: 6,
+            ),
+            info('Zona buku', zone, inset: 6),
+            info(
+              'Periode dalam CSV',
+              '${reconciliation.periods.length}',
+              inset: 6,
+            ),
+            txt('Aplikasi lain dapat membaca papan klip.', 13, muted),
+            gap(12),
+            ...csvDestinations(c),
+          ],
+        );
+        if (!mounted || !active(generation)) return;
+        if (destination == null) continue;
+        final message = await saveCsv(
+          wealthReconciliationCsv(reconciliation, zone),
+          CsvName.wealthReconciliation,
+          destination,
+        );
+        if (!mounted || !active(generation)) return;
+        if (message == null) continue;
+        warn(message);
+        return;
+      } else if (action == _WealthAction.range) {
         final dates = await _form(
           context,
           'Rentang laporan',

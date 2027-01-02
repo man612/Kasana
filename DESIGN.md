@@ -1,5 +1,9 @@
 # LAJUR. · Keputusan desain Yasman
 
+## Draf Flutter · ekspor rekonsiliasi kekayaan
+
+Tinjauan menempatkan cakupan, rentang, zona dan jumlah periode di atas pilihan simpan berkas dan salin. Tombol simpan menjadi tindakan utama di Android. Lihat [320 dp](docs/review-flutter-indonesia/ekspor-kekayaan/320-ekspor-kekayaan.png) dan [393 dp](docs/review-flutter-indonesia/ekspor-kekayaan/393-ekspor-kekayaan.png).
+
 ## Draf Flutter · riwayat impor mutasi
 
 Nama rekening menjadi judul kelompok. Tanggal dan jumlah mutasi yang tersedia membantu memilih kelompok. Rincian menempatkan arus bersih di atas tanggal serta jumlah baris, lalu meratakan nominal mutasi ke kanan. Data sintetis pada [riwayat 320 dp](docs/review-flutter-indonesia/riwayat-impor/320-riwayat-impor.png), [rincian 320 dp](docs/review-flutter-indonesia/riwayat-impor/320-rincian-impor.png), [riwayat 393 dp](docs/review-flutter-indonesia/riwayat-impor/393-riwayat-impor.png) dan [rincian 393 dp](docs/review-flutter-indonesia/riwayat-impor/393-rincian-impor.png).

@@ -12,6 +12,7 @@ enum CsvName {
   local('LAJUR-jurnal-lokal.csv'),
   server('LAJUR-jurnal-server.csv'),
   portfolio('LAJUR-portofolio.csv'),
+  wealthReconciliation('LAJUR-rekonsiliasi-kekayaan.csv'),
   serverComparison('LAJUR-perbandingan-arus-kas-server.csv'),
   comparison('LAJUR-perbandingan-arus-kas.csv');
 
