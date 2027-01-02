@@ -1,5 +1,15 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Arahan Yasman · selesaikan fungsi sebelum rombak UI/UX
+
+Kesampingkan pengujian HP pada tahap ini. Lanjutkan pemeriksaan host, API sintetis dan CI dengan Flutter sebagai jalur utama. Prioritaskan koreksi jadwal, rekonsiliasi transaksi, penyelarasan antar buku dan fungsi wajib lain pada [matriks paritas](FLUTTER-PARITAS.md) sebelum perombakan UI/UX. Riwayat validasi Moto G45 tetap tercatat di bawah untuk tahap selanjutnya.
+
+## Flutter · pindahkan kelompok impor ke Sampah
+
+Lanjutan dari [eef16a26d](https://github.com/man612/Kasana/commit/eef16a26d0129675b7b7546c90dd7a78f9079dca). Riwayat impor Flutter menawarkan pemindahan kelompok utuh dari satu rekening IDR aktif ke Sampah. Tinjau jumlah mutasi dan perubahan saldo sebelum menyimpan. Kelompok parsial dan peristiwa yang terkait transfer, refund atau pembayaran tidak menawarkan tindakan kelompok. Mutasi dapat dipulihkan melalui Sampah.
+
+Tiga skenario API sintetis dan 43 uji Flutter lulus. API menolak perubahan versi oleh sesi kedua meski saldo sama. Pengulangan UUID mengembalikan bukti awal. Saldo berkurang Rp17 saat 17 mutasi masuk dipindahkan dan bertambah Rp1 saat satu mutasi dipulihkan. [Tinjauan 320 dp](review-flutter-indonesia/riwayat-impor/320-periksa-impor.png) dan [393 dp](review-flutter-indonesia/riwayat-impor/393-periksa-impor.png) memeriksa batal, saldo setelahnya dan konfirmasi.
+
 ## Flutter · kontribusi investasi tercatat
 
 Lanjutan dari [6a0c7505c](https://github.com/man612/Kasana/commit/6a0c7505ca906e991e9dff73f6b8a514032c6d0c). **Rencana, aset dan pengaturan → Kontribusi investasi** menampilkan setoran dikurangi penarikan portofolio server IDR. Pilih rentang sampai 24 bulan lalu buka periode untuk melihat rincian portofolio dan sisa pemasukan. Perpindahan antarportofolio dan hasil pasar dikecualikan sesuai kontrak laporan. Pendorong kekayaan dan kontribusi kini memakai zona pilihan yang sama saat mengelompokkan pemasukan dan pengeluaran pengguna.
@@ -10,7 +20,7 @@ Empat skenario API sintetis, 27 uji unit backend dan 34 uji widget server lulus.
 
 Lanjutan dari [d916567df](https://github.com/man612/Kasana/commit/d916567df7a9bffacb6e268556f0895ff1e59815). **Kekayaan bersih → Rekonsiliasi → Ekspor ringkasan CSV** meninjau rentang, zona buku dan jumlah periode sebelum memilih berkas Android atau papan klip. CSV berasal dari angka laporan yang sedang ditampilkan. Semua kolom nominal memakai dua desimal, termasuk hasil negatif, mutasi privat dan sisa perubahan. Penanda harga dan kurs perkiraan ikut tercatat. Ekspor berisi ringkasan per periode.
 
-Analisis Flutter dan 38 uji widget laporan serta buku server lulus. Uji 320 dan 393 dp memeriksa isi CSV sesuai rentang WIT, saldo awal dan akhir hingga sen, mutasi privat bertanda dan batal dari penyedia dokumen simulasi. [Tinjauan ekspor 320 dp](review-flutter-indonesia/ekspor-kekayaan/320-ekspor-kekayaan.png) dan [393 dp](review-flutter-indonesia/ekspor-kekayaan/393-ekspor-kekayaan.png). Uji perangkat tetap terbuka.
+Analisis Flutter, 38 uji widget laporan dan buku server, serta [CI Android](https://github.com/man612/Kasana/actions/runs/53294544319) lulus. Uji 320 dan 393 dp memeriksa isi CSV sesuai rentang WIT, saldo awal dan akhir hingga sen, mutasi privat bertanda dan batal dari penyedia dokumen simulasi. [Tinjauan ekspor 320 dp](review-flutter-indonesia/ekspor-kekayaan/320-ekspor-kekayaan.png) dan [393 dp](review-flutter-indonesia/ekspor-kekayaan/393-ekspor-kekayaan.png).
 
 ## Flutter · riwayat impor mutasi
 

@@ -779,8 +779,72 @@ void main() {
       final remaining = (await history.page(0)).items.last;
       expect(remaining.count, 1);
       expect(remaining.originalCount, 2);
-      expect((await history.entries(imported)).single.cents, 400000);
+      final remainingEntries = await history.entries(imported);
+      expect(remainingEntries.single.cents, 400000);
+      expect(history.trash(remaining, remainingEntries), isNull);
       expect((await load()).total, total + 3000);
+
+      final batch = groups.items.first;
+      final firstView = ImportHistory(await load());
+      final oldEntries = await firstView.entries(batch);
+      final staleTrash = firstView.trash(batch, oldEntries)!;
+      final peer = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        Memory(),
+        adapter: Loopback(),
+      );
+      addTearDown(peer.close);
+      await peer.login(email, pass);
+      final peerBook = await ServerBook.load(peer);
+      final edited = rowsOf(
+        await peer.request('/transactions/by-ids?ids=${oldEntries.first.id}'),
+      ).single;
+      await peerBook.submit(
+        peerBook.draft(
+          'edit',
+          b,
+          row: edited,
+          payload: {'note': 'Keterangan baru'},
+        ),
+      );
+      await expectLater(
+        api.exchange(
+          '/transactions/reviewed',
+          body: staleTrash['body'],
+          key: staleTrash['key'],
+        ),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 409)),
+      );
+      expect(await firstView.entries(batch), hasLength(17));
+      expect((await load()).total, total + 3000);
+      final fresh = ImportHistory(await load());
+      final matched = await fresh.entries(batch);
+      final command = fresh.trash(batch, matched)!;
+      expect(await fresh.book.submit(command), ['trash']);
+      final proof = await peer.exchange(
+        '/transactions/reviewed',
+        body: command['body'],
+        key: command['key'],
+      );
+      expect(
+        (proof['ids'] as List).toSet(),
+        matched.map((row) => row.id).toSet(),
+      );
+      expect(
+        (await fresh.page(0)).items.map((e) => e.id),
+        isNot(contains(batch.id)),
+      );
+      expect((await load()).total, total + 3000 - 17);
+      final recoveredImport = await api.exchange(
+        '/transactions/trash/restore',
+        body: {
+          'transactionIds': [matched.first.id],
+        },
+      );
+      expect(recoveredImport['restoredIds'], [matched.first.id]);
+      expect((await fresh.entries(batch)).single.id, matched.first.id);
+      expect((await load()).total, total + 3000 - 16);
+      await peer.logout();
       await api.logout();
     },
     timeout: const Timeout(Duration(minutes: 2)),

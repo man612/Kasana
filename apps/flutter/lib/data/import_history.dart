@@ -11,6 +11,15 @@ typedef ImportBatch = ({
   int originalCount,
 });
 
+typedef ImportEntry = ({
+  String id,
+  String? account,
+  String? version,
+  DateTime date,
+  String note,
+  int cents,
+});
+
 class ImportHistory {
   final ServerBook book;
   const ImportHistory(this.book);
@@ -61,13 +70,14 @@ class ImportHistory {
     return (items: items, next: next as int?);
   }
 
-  Future<List<({DateTime date, String note, int cents})>> entries(
-    ImportBatch batch,
-  ) async {
+  Future<List<ImportEntry>> entries(ImportBatch batch) async {
     final rows = rowsOf(await _get('/${Uri.encodeComponent(batch.id)}'));
     return [
       for (final row in rows)
         (
+          id: row['id'] as String,
+          account: row['accountId'] as String?,
+          version: row['reviewVersion'] as String?,
           date: _time(row['time']),
           note: (row['note'] as String?)?.trim() ?? '',
           cents:
@@ -75,5 +85,26 @@ class ImportHistory {
               (row['transactionType'] == 'expense' ? -1 : 1),
         ),
     ];
+  }
+
+  Json? trash(ImportBatch batch, List<ImportEntry> items) {
+    final source = items.firstOrNull?.account;
+    if (source == null ||
+        items.length != batch.originalCount ||
+        !book.usable.any((account) => account['id'] == source) ||
+        items.any(
+          (row) =>
+              row.account != source ||
+              row.version == null ||
+              row.cents % 100 != 0,
+        ) ||
+        items.map((row) => row.id).toSet().length != items.length) {
+      return null;
+    }
+    final command = book.draft('trash', source);
+    command['body']['rows'] = [
+      for (final row in items) {'id': row.id, 'version': row.version},
+    ];
+    return command;
   }
 }

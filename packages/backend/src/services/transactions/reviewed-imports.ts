@@ -1,6 +1,9 @@
+import { TRANSACTION_TRANSFER_NATURE } from '@bt/shared/types';
 import { NotFoundError } from '@js/errors';
 import Transactions from '@models/transactions.model';
 import { QueryTypes } from 'sequelize';
+
+import { findNonTrashableIds } from './trash/find-non-trashable-ids';
 
 // Import receipts already contain the exact IDs for old and new Flutter imports.
 // Re-authorize live rows on the original IDR account before exposing any details.
@@ -43,11 +46,23 @@ export async function reviewedImportEntries(actor: number, batch: string) {
     { bind: { actor, batch }, model: Transactions, mapToModel: true },
   );
   if (!rows.length) throw new NotFoundError({ message: 'Kelompok impor tidak tersedia.' });
-  return rows.map(({ id, time, note, amount, transactionType }) => ({
-    id,
-    time,
-    note,
-    amount: amount.toNumber(),
-    transactionType,
-  }));
+  const restricted = await findNonTrashableIds({ transactionIds: rows.map((row) => row.id) });
+  return rows.map((row) => {
+    const amount = row.amount.toNumber();
+    const canTrash =
+      !restricted.has(row.id) &&
+      !row.refundLinked &&
+      !row.transferId &&
+      row.transferNature === TRANSACTION_TRANSFER_NATURE.not_transfer &&
+      Number.isSafeInteger(amount) &&
+      amount > 0;
+    return {
+      id: row.id,
+      time: row.time,
+      note: row.note,
+      amount,
+      transactionType: row.transactionType,
+      ...(canTrash ? { accountId: row.accountId, reviewVersion: row.reviewVersion } : {}),
+    };
+  });
 }

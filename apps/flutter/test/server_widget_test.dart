@@ -24,6 +24,7 @@ import 'reviewed_test.dart' show Memory;
 
 class _Fixture implements HttpClientAdapter {
   static const importBatch = '24521ada-bdb0-4341-a29a-feb690a722c1';
+  static const fullImport = '24521ada-bdb0-4341-a29a-feb690a722c2';
   bool budgeting = false;
   bool wealthReport = false;
   int? ventureValuation;
@@ -688,13 +689,13 @@ class _Fixture implements HttpClientAdapter {
         result = {
           'items': [
             {
-              'batch': importBatch,
+              'batch': offset == '0' ? importBatch : fullImport,
               'account': offset == '0'
                   ? 'Saku uji impor'
                   : 'Kas uji sebelumnya',
               'recordedAt': '2027-01-02T15:30:00Z',
               'count': 2,
-              'originalCount': 3,
+              'originalCount': offset == '0' ? 3 : 2,
             },
           ],
           'next': offset == '0' ? 20 : null,
@@ -703,17 +704,35 @@ class _Fixture implements HttpClientAdapter {
         expectSync(options.method, 'GET');
         result = [
           {
+            'id': 'kopi-impor',
             'time': '2027-01-01T15:30:00Z',
             'note': 'Kopi uji',
             'amount': 3200.25,
             'transactionType': 'expense',
           },
           {
+            'id': 'setoran-impor',
             'time': '2027-01-01T15:00:00Z',
             'note': 'Setoran uji',
             'amount': 8000,
             'transactionType': 'income',
           },
+        ];
+      case '/transactions/reviewed/imports/$fullImport':
+        expectSync(options.method, 'GET');
+        result = [
+          for (final (id, nominal, kind) in [
+            ('impor-a', 3000, 'expense'),
+            ('impor-b', 7000, 'income'),
+          ])
+            {
+              'id': id,
+              'accountId': 'a1',
+              'reviewVersion': 'v1',
+              'time': '2027-01-01T15:00:00Z',
+              'amount': nominal,
+              'transactionType': kind,
+            },
         ];
       case '/transactions/reviewed/export':
         expectSync(options.uri.queryParameters['notes'], 'false');
@@ -743,6 +762,24 @@ class _Fixture implements HttpClientAdapter {
         };
       case '/transactions/reviewed':
         final body = options.data as Json;
+        if (body['operation'] == 'trash' &&
+            body['rows'].first['id'] == 'impor-a') {
+          expectSync(body['accounts'], [
+            {'id': 'a1', 'balance': 50000},
+          ]);
+          expectSync(body['rows'], [
+            {'id': 'impor-a', 'version': 'v1'},
+            {'id': 'impor-b', 'version': 'v1'},
+          ]);
+          posts++;
+          balance = 46000;
+          result = {
+            'command': body['command'],
+            'operation': 'trash',
+            'ids': ['impor-a', 'impor-b'],
+          };
+          break;
+        }
         if (body['operation'] == 'import') {
           imported = rowsOf(body['payload']);
           result = {
@@ -1382,13 +1419,26 @@ void main() {
         await capture(t, shot, width, 'riwayat-impor');
         await choose('Berikutnya');
         expect(find.text('Kas uji sebelumnya'), findsOneWidget);
-        await choose('Sebelumnya');
+        await choose('Kas uji sebelumnya');
+        await choose('Pindah kelompok ke Sampah');
+        expect(find.text('Rp46.000'), findsOneWidget);
+        expect(fixture.posts, 0);
+        await capture(t, shot, width, 'periksa-impor');
+        await choose('Kembali');
+        await choose('Kas uji sebelumnya');
+        await choose('Pindah kelompok ke Sampah');
+        await choose('Pindahkan ke Sampah');
+        expect(fixture.posts, 1);
+        expect(fixture.balance, 46000);
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Periksa mutasi');
+        await choose('Riwayat impor Flutter');
         await choose('Saku uji impor');
         expect(find.text('Arus bersih tercatat'), findsOneWidget);
         expect(find.text('Rp4.799,75'), findsOneWidget);
         expect(find.text('−Rp3.200,25'), findsOneWidget);
         expect(find.text('Kopi uji'), findsOneWidget);
-        expect(fixture.posts, 0);
+        expect(find.text('Pindah kelompok ke Sampah'), findsNothing);
         await capture(t, shot, width, 'rincian-impor');
       });
       testWidgets('Rekonsiliasi posisi lokal dan server di $width dp', (

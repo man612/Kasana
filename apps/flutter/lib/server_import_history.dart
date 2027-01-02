@@ -54,7 +54,10 @@ extension _ImportHistoryScreen on _ServerPageState {
           final entries = await history.entries(batch);
           if (!mounted || !active(generation)) return;
           final net = entries.fold(0, (total, row) => total + row.cents);
-          await sheet<void>(
+          final command = pending.isEmpty
+              ? history.trash(batch, entries)
+              : null;
+          final trash = await sheet<bool>(
             context,
             batch.account,
             (c) => [
@@ -86,8 +89,40 @@ extension _ImportHistoryScreen on _ServerPageState {
                   trailing: txt(reportRupiah(row.cents), 13, white, 650),
                 ),
               ],
+              if (command != null) ...[
+                gap(10),
+                TextButton(
+                  onPressed: () => Navigator.pop(c, true),
+                  child: const Text('Pindah kelompok ke Sampah'),
+                ),
+              ],
             ],
           );
+          if (trash == true &&
+              command != null &&
+              mounted &&
+              active(generation)) {
+            final balance = command['body']['accounts'][0]['balance'] as int;
+            final confirmed = await _review(
+              context,
+              'Periksa pemindahan impor',
+              [
+                info('Rekening', batch.account),
+                info('Mutasi ke Sampah', '${entries.length}'),
+                info('Saldo sekarang', rp(balance)),
+                info('Saldo setelahnya', rp(balance - net ~/ 100)),
+                txt('Mutasi dapat dipulihkan dari Sampah.', 13, muted),
+              ],
+              action: 'Pindahkan ke Sampah',
+            );
+            if (!mounted || !active(generation)) return;
+            if (!confirmed) continue;
+            await run(() async {
+              await history.book.submit(command);
+              notice = 'Kelompok impor dipindahkan ke Sampah.';
+            });
+            return;
+          }
         }
       }
     } catch (e) {
