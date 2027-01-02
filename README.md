@@ -8,18 +8,18 @@
 
 Keuangan pribadi untuk Indonesia di Android. Semua nominal dalam rupiah.
 
-[![CI main](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml/badge.svg?branch=main)](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml)
+[![CI Flutter](https://github.com/man612/Kasana/actions/workflows/flutter-indonesia.yml/badge.svg?branch=product%2Fflutter-indonesia)](https://github.com/man612/Kasana/actions/workflows/flutter-indonesia.yml?query=branch%3Aproduct%2Fflutter-indonesia)
 [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
-[Jalankan Android](docs/EXPO.md) · [Status aplikasi](docs/EXPO-HANDOFF.md) · [Contribute](CONTRIBUTING.md) · [Issues](https://github.com/man612/Kasana/issues) · [Security](.github/SECURITY.md)
+[Jalankan Flutter](apps/flutter/README.md) · [Status aplikasi](docs/EXPO-HANDOFF.md) · [Contribute](CONTRIBUTING.md) · [Issues](https://github.com/man612/Kasana/issues) · [Security](.github/SECURITY.md)
 
 </div>
 
-## Mulai di branch Expo Indonesia
+## Lanjutkan LAJUR
 
-Aplikasi utama ada di [apps/mobile](apps/mobile). Gunakan branch `product/expo-indonesia` untuk pengembangan Android dengan Expo dan backend TypeScript. Pengujian iOS ditunda. Aplikasi memakai rupiah, Bahasa Indonesia dan zona WIB, WITA atau WIT. Lajur web lama sudah dipensiunkan dari jalur produk ini. Kode Vue disimpan untuk referensi dan pemeriksaan lama.
+Pilih `man612/Kasana` di Codex dari akun yang punya akses repo, lalu ketik **lanjut lajur paling baru**. Pintasan ini mengikuti [AGENTS.md](AGENTS.md) dan [handoff terbaru](docs/EXPO-HANDOFF.md) di HEAD GitHub cabang `product/flutter-indonesia`.
 
-Baca [panduan tim](AGENTS.md), [cara menjalankan Expo dan API](docs/EXPO.md), lalu [hasil pengujian dan pekerjaan tersisa](docs/EXPO-HANDOFF.md). Gunakan data sintetis dan satu penulis Git.
+Aplikasi utama ada di [apps/flutter](apps/flutter). Cakupan produk, bukti uji dan pekerjaan tersisa ada di [PRODUCT.md](PRODUCT.md), [matriks paritas](docs/FLUTTER-PARITAS.md) dan [handoff](docs/EXPO-HANDOFF.md). Jalur Expo terdahulu tersimpan di `product/expo-indonesia` beserta [panduan Expo](docs/EXPO.md).
 
 The app display name is **Lajur.** (including the period). The historical GitHub repository path remains `man612/Kasana` to preserve existing links. Brand assets are maintained using the [branding guide](docs/BRANDING.md); upstream copyright and AGPL-3.0 obligations remain intact.
 

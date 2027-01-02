@@ -1,5 +1,7 @@
 # Lajur. • 2 Januari 2027 WIB
 
+Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
+
 ## Arahan Yasman · selesaikan fungsi sebelum rombak UI/UX
 
 Kesampingkan pengujian HP pada tahap ini. Lanjutkan pemeriksaan host, API sintetis dan CI dengan Flutter sebagai jalur utama. Prioritaskan koreksi jadwal, rekonsiliasi transaksi, penyelarasan antar buku dan fungsi wajib lain pada [matriks paritas](FLUTTER-PARITAS.md) sebelum perombakan UI/UX. Riwayat validasi Moto G45 tetap tercatat di bawah untuk tahap selanjutnya.
