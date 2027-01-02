@@ -21,9 +21,9 @@ const deleteVentureEventImpl = async ({
   eventId,
   deleteLinkedTransactions = false,
 }: DeleteVentureEventParams) => {
+  const beforeLock = await findVentureEventOrThrow({ id: eventId, userId });
+  const deal = await findVentureDealOrThrow({ id: beforeLock.dealId, userId, lock: true });
   const event = await findVentureEventOrThrow({ id: eventId, userId, includeLinks: true });
-
-  const deal = await findVentureDealOrThrow({ id: event.dealId, userId });
 
   // The initial_investment is the anchor for every other event's cost-basis +
   // chronology check. Removing it while later events still exist would leave

@@ -1,10 +1,25 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Jeda terbaru atas permintaan Yasman · mandat untuk AI penerus
+
+Yasman meminta penuntasan tahap investasi yang sedang berjalan, penyimpanan seluruh pekerjaan di repo, lalu berhenti. **Migrasi Flutter dan desain LAJUR masih terbuka.** Lanjutkan setelah Yasman meminta. Saat itu aktifkan Codex Goals di thread penerus dan mulai dari HEAD terbaru `man612/Kasana` pada `product/flutter-indonesia`. Ambil HEAD remote, cocokkan SHA GitHub dan baca [AGENTS](../AGENTS.md), [matriks paritas](FLUTTER-PARITAS.md), [README Flutter](../apps/flutter/README.md), [produk](../PRODUCT.md) dan [keputusan desain Yasman](../DESIGN.md). Bagian tertanggal ini menggantikan daftar prioritas serah terima lama di bawah.
+
+1. Verifikasi [CI HEAD](https://github.com/man612/Kasana/actions/workflows/flutter-indonesia.yml?query=branch%3Aproduct%2Fflutter-indonesia) dan APK. Lanjutkan paritas dari matriks, mulai dari rekonsiliasi investasi privat dengan jurnal, distribusi dan biaya, lalu impor yang didukung, cakupan ekspor dan rekonsiliasi laporan. Format impor yang dinonaktifkan di beta IDR menunggu keputusan cakupan dan contoh sintetis. Uji lintas sesi, pembatalan, batas rupiah, tanggal Indonesia dan bukti setelah respons hilang. Gunakan `bash scripts/mobile-dev.sh` untuk API sintetis. Bukti pengujian lama ada di milestone di bawah dan di matriks.
+2. Lanjutkan **desain Flutter** mengikuti [draf dan koreksi Yasman](../DESIGN.md) serta [bukti layar 320 dan 393 dp](review-flutter-indonesia/README.md). Pertahankan posisi dan gestur rel Kotlin, tombol tambah mandiri serta urutan lembar transaksi. Terapkan hierarki nominal, grafit, aksen putih atau biru dan warna data secukupnya. Mulai dengan penyempurnaan alur input dan tinjauan investasi serta ekspor, lalu lanjut halaman lain. Pertahankan aset asli, privasi nominal dan pengurangan gerak. Status visual menunggu persetujuan Yasman.
+3. Validasi di Moto G45 saat tersedia. Prioritaskan simpan berkas CSV ke penyedia dokumen, autentikasi HTTPS lewat browser, Keystore, TalkBack, keyboard, Back, area sistem, pemulihan setelah proses dihentikan dan kelancaran gestur. Host tidak punya ADB atau KVM. iOS menunggu Mac. Catat status perangkat terpisah dari CI dan uji host.
+4. Flutter utama. Biaya Rp0, log pendek dan data sintetis saja. Tanpa uji zoom atau skala font, pengiriman email nyata, perubahan data pengguna, merge `main`, maupun rilis. Commit dan push setiap milestone yang lulus, bandingkan `git rev-parse HEAD` dengan `git ls-remote origin refs/heads/product/flutter-indonesia`, lalu perbarui handoff. Kerjakan tahap yang bisa diuji sambil menunggu perangkat atau keputusan pemilik.
+
+## Flutter · pencatatan investasi awal dan valuasi privat
+
+Lanjutan dari [9e9928eb6](https://github.com/man612/Kasana/commit/9e9928eb6b40c2f281c513936cd9f7d2376b0636). **Investasi privat** menawarkan pencatatan modal awal di luar buku kas dan pembaruan valuasi IDR tanpa arus kas. Keduanya memakai konfirmasi, versi riwayat dan bukti perintah. Valuasi baru menerima rupiah bulat, termasuk nol. Nilai pecahan yang sudah ada tetap tampil dengan presisi aslinya. Pencatatan peristiwa yang tertaut ke jurnal, distribusi, divestasi dan biaya masih terbuka.
+
+[Uji API sintetis](../apps/flutter/tool/organizer_test.dart) memeriksa pengulangan UUID, konflik dua sesi, bukti setelah respons hilang, pembatalan, akses pemilik lain dan saldo kas Rp96.000. Lima skenario API termasuk regresi tagihan dan 32 uji widget serta antrean lulus, termasuk lebar 320 dan 393 dp. Analisis Flutter, typecheck dan lint perubahan backend lulus.
+
 ## Flutter · simpan jurnal CSV ke berkas Android
 
 Lanjutan dari [8cc4c34ac](https://github.com/man612/Kasana/commit/8cc4c34acf74c46339f4267276df766edaebda06). Ekspor jurnal lokal dan halaman server menawarkan **Simpan berkas CSV** lewat pemilih dokumen Android. Papan klip tetap tersedia sebagai pilihan. Catatan disertakan atas pilihan pengguna. Sistem Android menentukan lokasi dan nama akhir dokumen.
 
-Uji host memakai data sintetis untuk memeriksa konfirmasi, pilihan catatan, lingkup halaman server dan hasil batal. Penulisan ke penyedia dokumen di Moto G45 masih perlu uji perangkat.
+Uji host memakai data sintetis untuk memeriksa konfirmasi, pilihan catatan, lingkup halaman server dan hasil batal. [CI kompilasi Android lulus](https://github.com/man612/Kasana/actions/runs/53263579124). Penulisan ke penyedia dokumen di Moto G45 masih perlu uji perangkat.
 
 ## Flutter · valuasi dan riwayat investasi privat
 

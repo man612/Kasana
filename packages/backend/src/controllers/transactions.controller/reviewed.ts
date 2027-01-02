@@ -163,6 +163,25 @@ const commandSchema = z.discriminatedUnion('operation', [
   }),
   z.strictObject({
     ...review,
+    operation: z.literal('ventureInitial'),
+    accounts: z.tuple([]),
+    rows: review.rows.length(0),
+    payload: z.strictObject({ deal: uuid, version: z.string().regex(/^[a-f0-9]{64}$/) }),
+  }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('ventureValuation'),
+    accounts: z.tuple([]),
+    rows: review.rows.length(0),
+    payload: z.strictObject({
+      deal: uuid,
+      version: z.string().regex(/^[a-f0-9]{64}$/),
+      date: dateBound(),
+      amount: rupiah.nonnegative(),
+    }),
+  }),
+  z.strictObject({
+    ...review,
     operation: z.literal('installment'),
     payload: z.strictObject({
       principal: rupiah.positive(),

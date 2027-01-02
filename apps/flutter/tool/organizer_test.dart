@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lajur/book.dart' show parseCalendarDate;
 import 'package:lajur/data/organizer.dart';
 import 'package:lajur/data/session.dart';
 import 'package:lajur/data/server_book.dart';
@@ -27,7 +28,10 @@ void main() {
       const uuid = Uuid();
       Future<void> register(ServerSession s) =>
           s.login('${uuid.v4()}@example.test', uuid.v4(), name: 'Penguji');
-      await register(api);
+      final email = '${uuid.v4()}@example.test', password = uuid.v4();
+      await api.login(email, password, name: 'Penguji');
+      final peer = connect();
+      await peer.login(email, password);
       final a = await api.exchange(
         '/accounts',
         body: {
@@ -145,8 +149,20 @@ void main() {
       expect(before.value, 'Rp123.000');
       expect(before.events, isEmpty);
       final day = dayOf(b.now);
+      final initial = before.command();
+      expect(await (await load()).submit(initial), ['ventureInitial']);
+      final replay = await peer.exchange(
+        '/transactions/reviewed',
+        body: initial['body'],
+        key: initial['key'],
+      );
+      expect(replay['ids'], hasLength(2));
+      expect(replay['ids'].first, dealId);
+      expect(
+        (await VentureDealView.load(await load(), dealId)).events,
+        hasLength(1),
+      );
       for (final draft in [
-        {'type': 'initial_investment', 'cashFlowMode': 'out_of_wallet'},
         {
           'type': 'fee_payment',
           'cashFlowMode': 'out_of_wallet',
@@ -185,6 +201,70 @@ void main() {
         123000,
       );
       expect((await load()).total, 96000);
+      final date = parseCalendarDate(day)!;
+      final valuation = position.command(amount: 160000, when: date);
+      final stale = position.command(amount: 160001, when: date);
+      final denied = throwsA(
+        isA<Refusal>().having((e) => e.status, 'status', 409),
+      );
+      await api.queue.enqueue(valuation);
+      final receipts = await Future.wait([
+        api.exchange(
+          '/transactions/reviewed',
+          body: valuation['body'],
+          key: valuation['key'],
+        ),
+        peer.exchange(
+          '/transactions/reviewed',
+          body: valuation['body'],
+          key: valuation['key'],
+        ),
+      ]);
+      expect(receipts.first['ids'], receipts.last['ids']);
+      await expectLater(
+        peer.exchange(
+          '/transactions/reviewed',
+          body: stale['body'],
+          key: stale['key'],
+        ),
+        denied,
+      );
+      expect(await api.queue.checkReceipts(api.exchange), ['ventureValuation']);
+
+      final updatedBook = await load();
+      final updated = await VentureDealView.load(updatedBook, dealId);
+      expect(updated.value, 'Rp160.000');
+      expect(updated.events, hasLength(5));
+      expect(updatedBook.total, 96000);
+      expect(await updatedBook.journal(), hasLength(3));
+      final repeated = updated.command(amount: 160000, when: date);
+      await expectLater(
+        peer.exchange(
+          '/transactions/reviewed',
+          body: repeated['body'],
+          key: repeated['key'],
+        ),
+        denied,
+      );
+      final cancel = updated.command(amount: 0, when: date);
+      await api.queue.enqueue(cancel);
+      await api.queue.requestCancellation(cancel['key']);
+      expect(await api.queue.drain(api.exchange), ['cancelled']);
+      await expectLater(
+        peer.exchange(
+          '/transactions/reviewed',
+          body: cancel['body'],
+          key: cancel['key'],
+        ),
+        denied,
+      );
+      expect(
+        (await VentureDealView.load(await load(), dealId)).value,
+        'Rp160.000',
+      );
+      final zero = updated.command(amount: 0, when: date);
+      expect(await (await load()).submit(zero), ['ventureValuation']);
+      expect((await VentureDealView.load(await load(), dealId)).value, 'Rp0');
       final incoming = await api.exchange(
         '/accounts',
         body: {
@@ -226,6 +306,14 @@ void main() {
         VentureDealView.load(await ServerBook.load(other), dealId),
         throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
       );
+      await expectLater(
+        other.exchange(
+          '/transactions/reviewed',
+          body: repeated['body'],
+          key: repeated['key'],
+        ),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
+      );
       for (final kind in Collection.values) {
         expect(await kind.load(other), isEmpty, reason: kind.name);
       }
@@ -236,6 +324,7 @@ void main() {
         ),
       );
       await api.logout();
+      await peer.logout();
       await other.logout();
     },
     timeout: const Timeout(Duration(minutes: 2)),

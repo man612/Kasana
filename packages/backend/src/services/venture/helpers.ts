@@ -4,9 +4,17 @@ import VentureDeals from '@models/venture/venture-deals.model';
 import VentureEventLinks from '@models/venture/venture-event-links.model';
 import VentureEvents from '@models/venture/venture-events.model';
 
-export const findVentureDealOrThrow = async ({ id, userId }: { id: string; userId: number }) => {
+export const findVentureDealOrThrow = async ({
+  id,
+  userId,
+  lock = false,
+}: {
+  id: string;
+  userId: number;
+  lock?: boolean;
+}) => {
   return findOrThrowNotFound({
-    query: VentureDeals.findOne({ where: { id, userId } }),
+    query: VentureDeals.findOne({ where: { id, userId }, lock }),
     message: t({ key: 'venture.dealNotFound' }),
   });
 };

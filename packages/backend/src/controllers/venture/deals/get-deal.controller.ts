@@ -2,6 +2,7 @@ import { booleanQuery, recordId } from '@common/lib/zod/custom-types';
 import { createController } from '@controllers/helpers/controller-factory';
 import { serializeVentureDeal } from '@root/serializers';
 import { getVentureDeal } from '@services/venture/deals/get.service';
+import { ventureReviewVersion } from '@services/venture/events/reviewed-event';
 import { computeDealMetrics } from '@services/venture/metrics/get-deal-metrics.service';
 import { z } from 'zod';
 
@@ -27,6 +28,7 @@ export default createController(
       data: {
         ...data,
         events: query.includeEvents ? data.events : undefined,
+        reviewVersion: ventureReviewVersion(deal, deal.events ?? []),
         metrics: computeDealMetrics({ deal, events: deal.events ?? [] }),
       },
     };

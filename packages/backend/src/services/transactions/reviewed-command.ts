@@ -26,6 +26,12 @@ import { findSubscriptionOrThrow } from '@services/subscriptions/helpers';
 import { applyPeriod, type PeriodCommand } from '@services/subscriptions/reviewed-period';
 import { applySchedule, isScheduleChange, type ScheduleCommand } from '@services/subscriptions/reviewed-schedule';
 import { addTransactionsToTag, removeTransactionsFromTag } from '@services/tags/transaction-tags';
+import {
+  applyVentureReview,
+  isVentureCommand,
+  ownedVenture,
+  type VentureCommand,
+} from '@services/venture/events/reviewed-event';
 import { addDays } from 'date-fns';
 import { createHash } from 'node:crypto';
 import { Op, QueryTypes } from 'sequelize';
@@ -56,6 +62,7 @@ export type BookCommand = Reviewed &
     | ScheduleCommand
     | PeriodCommand
     | PrincipalCommand
+    | VentureCommand
     | { operation: 'voidInstallment' | 'restoreInstallment'; payload: { original: string } }
     | { operation: 'loanPlan'; payload: { before: number | null; after: number | null } }
     | { operation: 'loanNote'; payload: { name: string; text: string } }
@@ -126,6 +133,10 @@ export const readBookReceipt = withTransaction(async (actor: number, command: st
     const [id] = stored.receipt.ids;
     if (!id || stored.accounts.length) throw unavailable();
     await findSubscriptionOrThrow({ id, userId: actor });
+  } else if (isVentureCommand(stored.receipt.operation)) {
+    const [id] = stored.receipt.ids;
+    if (!id || stored.accounts.length) throw unavailable();
+    await ownedVenture(actor, id);
   } else await owned(actor, stored.accounts);
   return stored.receipt;
 });
@@ -145,14 +156,14 @@ export const settleBookCommand = withTransaction(
     );
     const stored = await lookup(actor, command);
     if (schedule) {
-      // Settlement must still terminate if another client deleted the schedule.
+      // Settlement must still terminate if another client deleted the subject.
       // Only acknowledge this actor's exact command + supplied ID. Never query
-      // or disclose whether a target exists, or return any schedule fields.
+      // or disclose whether a target exists, or return any subject fields.
       if (
         stored.accounts.length ||
         (stored.receipt &&
-          (!isScheduleChange(stored.receipt.operation) ||
-            stored.receipt.ids.length !== 1 ||
+          ((!isScheduleChange(stored.receipt.operation) && !isVentureCommand(stored.receipt.operation)) ||
+            stored.receipt.ids.length !== (isVentureCommand(stored.receipt.operation) ? 2 : 1) ||
             stored.receipt.ids[0] !== source))
       )
         throw unavailable();
@@ -182,11 +193,14 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   const stored = await lookup(actor, command);
   if (stored.intent !== intent) throw conflict();
   const schedule = isScheduleChangeCommand(input);
-  if (schedule && ids.length) throw conflict();
-  const accounts = schedule ? [] : await owned(actor, ids);
+  const venture = input.operation === 'ventureInitial' || input.operation === 'ventureValuation';
+  const subject = schedule || venture;
+  if (subject && ids.length) throw conflict();
+  const accounts = subject ? [] : await owned(actor, ids);
   if (!inserted.length) {
     if (!stored.receipt) throw conflict();
     if (schedule) await findSubscriptionOrThrow({ id: input.payload.bill, userId: actor });
+    if (venture) await ownedVenture(actor, input.payload.deal);
     return stored.receipt;
   }
   const balances = new Map(input.accounts.map((a) => [a.id, a.balance]));
@@ -285,6 +299,9 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   } else if (input.operation === 'createBill' || schedule) {
     if (keys.length) throw conflict();
     result = await applySchedule(actor, input, accounts);
+  } else if (venture) {
+    if (keys.length) throw conflict();
+    result = await applyVentureReview(actor, input);
   } else if (input.operation === 'edit' && input.payload.secondAmount !== undefined) {
     const second = checked[1];
     const { note, amount, secondAmount } = input.payload;
@@ -760,7 +777,7 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       }
     }
   }
-  for (const account of schedule ? [] : await owned(actor, ids)) {
+  for (const account of subject ? [] : await owned(actor, ids)) {
     if (account.currentBalance.toNumber() !== balances.get(account.id)) throw conflict();
   }
   const receipt = { command, operation, ids: result };

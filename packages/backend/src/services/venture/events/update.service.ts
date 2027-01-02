@@ -29,9 +29,9 @@ interface UpdateVentureEventParams {
 const updateVentureEventImpl = async (params: UpdateVentureEventParams) => {
   const { userId, eventId } = params;
 
+  const beforeLock = await findVentureEventOrThrow({ id: eventId, userId });
+  const deal = await findVentureDealOrThrow({ id: beforeLock.dealId, userId, lock: true });
   const event = await findVentureEventOrThrow({ id: eventId, userId });
-
-  const deal = await findVentureDealOrThrow({ id: event.dealId, userId });
 
   const previousEventDate = event.eventDate;
 

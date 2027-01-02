@@ -307,10 +307,14 @@ class ReviewedQueue {
         'resumeBill',
         'setBillAuto',
       }.contains(expected);
+      final venture =
+          expected == 'ventureInitial' || expected == 'ventureValuation';
       final source = transfer
           ? payload['accountId']
           : schedule
           ? payload['bill']
+          : venture
+          ? payload['deal']
           : body['accounts'][0]['id'];
       final receipt = transfer
           ? '/transactions/transfer-receipt'
@@ -337,7 +341,7 @@ class ReviewedQueue {
             body: {
               'command': id,
               'source': source,
-              if (schedule) 'schedule': true,
+              if (schedule || venture) 'schedule': true,
               if (transfer) 'destination': payload['destinationAccountId'],
             },
           );
@@ -364,7 +368,7 @@ class ReviewedQueue {
       final cancelled = cancel && proof['operation'] == 'cancelled';
       if (proof['command'] != id ||
           (cancelled &&
-              (schedule || period || expected == 'createBill') &&
+              (schedule || venture || period || expected == 'createBill') &&
               (proof['source'] != source ||
                   proof['ids'] is! List ||
                   (proof['ids'] as List).isNotEmpty)) ||
@@ -382,6 +386,7 @@ class ReviewedQueue {
             (expected == 'import' && ids.length != (payload as List).length) ||
             (expected == 'post' && ids.length != 1) ||
             (schedule && (ids.length != 1 || ids.single != source)) ||
+            (venture && (ids.length != 2 || ids.first != source)) ||
             (period &&
                 (ids.length != 2 + (body['rows'] as List).length ||
                     ids[0] != payload['bill'] ||

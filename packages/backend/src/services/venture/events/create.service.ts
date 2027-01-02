@@ -31,7 +31,7 @@ interface CreateVentureEventParams {
 const createVentureEventImpl = async (params: CreateVentureEventParams) => {
   const { userId, dealId, type, eventDate, cashFlowMode, transactionIds = [] } = params;
 
-  const deal = await findVentureDealOrThrow({ id: dealId, userId });
+  const deal = await findVentureDealOrThrow({ id: dealId, userId, lock: true });
 
   // Auto-connect the deal's currency so downstream FX lookups (refAmount,
   // restamp) don't trip currencyNotConnected for users whose base currency

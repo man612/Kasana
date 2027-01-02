@@ -259,7 +259,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         if (store != null) await restoreDispatch(store, api.queue);
         outgoing = await store?.approvals(api.owner.scope) ?? const [];
         pending = await api.queue.pending();
-        if (unconfirmed && pendingSchedule != null && !hidden) {
+        if (unconfirmed && pendingSubjectAction != null && !hidden) {
           notice = '';
         }
         billCheck = await BillCheck.pending(api);
@@ -301,7 +301,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     } finally {
       if (mounted) {
         // A retry can finish while the journal is scrolled past the notice.
-        if ((notice.isNotEmpty || pendingSchedule != null) &&
+        if ((notice.isNotEmpty || pendingSubjectAction != null) &&
             _scroll.hasClients) {
           _scroll.jumpTo(0);
         }
@@ -436,7 +436,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     });
   }
 
-  String? get pendingSchedule => pending.isEmpty
+  String? get pendingSubjectAction => pending.isEmpty
       ? null
       : switch (pending.first['body']?['operation']) {
           'createBill' => 'Membuat jadwal',
@@ -445,6 +445,8 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
           'stopBill' => 'Menghentikan jadwal',
           'resumeBill' => 'Mengaktifkan jadwal',
           'setBillAuto' => 'Mengubah pencatatan otomatis',
+          'ventureInitial' => 'Mencatat investasi awal',
+          'ventureValuation' => 'Mencatat valuasi',
           _ => null,
         };
 
@@ -456,9 +458,13 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     final difference = approvalConflict(pending.first);
     final conflict = pending.first['conflict'] == true;
     final canRetry = !needsApproval && !conflict && difference == null;
-    final scheduleName =
+    final operation = pending.first['body']['operation'];
+    final investment =
+        operation == 'ventureInitial' || operation == 'ventureValuation';
+    final subjectName =
+        pending.first['subjectName'] ??
         pending.first['scheduleName'] ??
-        (pendingSchedule != null
+        (pendingSubjectAction != null
             ? pending.first['body']['payload']['name']
             : null);
     return group([
@@ -547,9 +553,9 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         ),
         gap(8),
       ],
-      if (pendingSchedule case final title?) ...[
+      if (pendingSubjectAction case final title?) ...[
         txt(title, 13, muted),
-        if (scheduleName is String) txt(scheduleName, 16, white, 620),
+        if (subjectName is String) txt(subjectName, 16, white, 620),
         if (const {
           'linkBill',
           'reopenBill',
@@ -562,9 +568,11 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
         gap(8),
         txt(
           cancelling
-              ? 'Jadwal yang sudah tersimpan tetap berlaku.'
+              ? 'Perubahan yang sudah tersimpan tetap berlaku.'
               : conflict
-              ? 'Periode atau jurnal berubah. Periksa bukti, lalu minta pembatalan sebelum memilih ulang.'
+              ? investment
+                    ? 'Investasi berubah. Periksa bukti, lalu minta pembatalan sebelum meninjau ulang.'
+                    : 'Periode atau jurnal berubah. Periksa bukti, lalu minta pembatalan sebelum memilih ulang.'
               : 'Pemeriksaan tidak mengirim ulang perintah.',
           14,
           muted,
@@ -651,9 +659,9 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     if (cancel &&
         !await _review(context, 'Batalkan perintah?', [
           txt(
-            pendingSchedule == null
+            pendingSubjectAction == null
                 ? 'Jika server sudah mencatatnya, transaksi tetap ada di jurnal.'
-                : 'Perubahan jadwal yang sudah diterima server tetap berlaku.',
+                : 'Perubahan yang sudah diterima server tetap berlaku.',
           ),
         ], action: 'Periksa dan batalkan')) {
       return;

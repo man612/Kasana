@@ -1,4 +1,6 @@
-import '../book.dart' show parseCalendarDate;
+import 'package:uuid/uuid.dart';
+
+import '../book.dart' show maxValue, parseCalendarDate;
 import 'reviewed.dart';
 import 'server_book.dart';
 
@@ -18,6 +20,8 @@ String ventureRupiah(Object? value) {
 
 class VentureDealView {
   final String name, platform, principal, value, cost, distributions, result;
+  final String id, status;
+  final String? revision;
   final DateTime date;
   final bool valued;
   final List<
@@ -34,6 +38,9 @@ class VentureDealView {
   events;
 
   const VentureDealView._({
+    required this.id,
+    required this.status,
+    required this.revision,
     required this.name,
     required this.platform,
     required this.date,
@@ -45,6 +52,41 @@ class VentureDealView {
     required this.valued,
     required this.events,
   });
+
+  bool get editable =>
+      revision != null &&
+      const {'outstanding', 'partial_exit'}.contains(status);
+
+  Json command({int? amount, DateTime? when}) {
+    final initial = amount == null;
+    if (!editable ||
+        (initial && (events.isNotEmpty || cost == 'Rp0')) ||
+        (!initial &&
+            (when == null ||
+                amount < 0 ||
+                amount > maxValue ||
+                events.isEmpty ||
+                when.isBefore(events.last.date)))) {
+      throw const Refusal(409);
+    }
+    final key = const Uuid().v4();
+    return {
+      'key': key,
+      'transfer': false,
+      'subjectName': name,
+      'body': {
+        'command': key,
+        'operation': initial ? 'ventureInitial' : 'ventureValuation',
+        'accounts': [],
+        'rows': [],
+        'payload': {
+          'deal': id,
+          'version': revision,
+          if (!initial) ...{'date': dayOf(when!), 'amount': amount},
+        },
+      },
+    };
+  }
 
   static Future<VentureDealView> load(ServerBook book, String id) async {
     final api = book.session;
@@ -67,6 +109,9 @@ class VentureDealView {
     String? optional(Object? value) =>
         value == null ? null : ventureRupiah(value);
     return VentureDealView._(
+      id: id,
+      status: deal['status'] as String? ?? '',
+      revision: deal['reviewVersion'] as String?,
       name: deal['name'],
       platform: deal['platform']?['name'] ?? '—',
       date: date,

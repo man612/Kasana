@@ -36,7 +36,7 @@ interface UpdateVentureDealParams extends NonImageLogoPayload {
 const updateVentureDealImpl = async (params: UpdateVentureDealParams) => {
   const { userId, dealId } = params;
 
-  const deal = await findVentureDealOrThrow({ id: dealId, userId });
+  const deal = await findVentureDealOrThrow({ id: dealId, userId, lock: true });
 
   if (params.currencyCode !== undefined) {
     await findOrThrowNotFound({

@@ -95,7 +95,7 @@ extension _Organizer on _ServerPageState {
     final generation = _generation;
     final deal = await VentureDealView.load(book, id);
     if (!mounted || !active(generation)) return;
-    await sheet<void>(
+    final edit = await sheet<bool>(
       context,
       deal.name,
       (c) => [
@@ -111,6 +111,15 @@ extension _Organizer on _ServerPageState {
         info('Modal awal', deal.principal, inset: 6),
         info('Tanggal investasi', dateLabel(deal.date), inset: 6),
         info('Platform', deal.platform, inset: 6),
+        if (deal.editable &&
+            pending.isEmpty &&
+            (deal.events.isNotEmpty || deal.cost != 'Rp0')) ...[
+          gap(12),
+          LajurAction(
+            deal.events.isEmpty ? 'Catat investasi awal' : 'Catat valuasi',
+            () => Navigator.pop(c, true),
+          ),
+        ],
         gap(14),
         txt('Peristiwa investasi', 16, white, 650),
         if (deal.events.isEmpty) txt('Belum ada peristiwa.', 13, muted),
@@ -157,6 +166,48 @@ extension _Organizer on _ServerPageState {
         ],
       ],
     );
+    if (edit != true || !mounted || !active(generation)) return;
+    if (deal.events.isEmpty) {
+      await submit(deal.command(), 'Periksa investasi awal', [
+        info('Investasi', deal.name),
+        info('Biaya perolehan', deal.cost),
+        info('Tanggal', dateLabel(deal.date)),
+        txt('Modal dicatat di luar buku kas.', 13, muted),
+      ]);
+      return;
+    }
+    final today = localTime(widget.clock(), book.zone);
+    final fields = await _form(context, 'Catat valuasi', {
+      'amount': _Field(
+        'Nilai terbaru (Rp)',
+        numeric: true,
+        optional: true,
+        validate: (s) => int.tryParse(s) == null ? 'Isi nilai terbaru.' : null,
+      ),
+      'date': _Field(
+        'Tanggal valuasi (YYYY-MM-DD)',
+        initial: dayOf(today),
+        validate: (s) {
+          final date = parseCalendarDate(s);
+          if (date == null) return 'Gunakan format YYYY-MM-DD.';
+          if (date.isAfter(today)) return 'Tanggal belum tiba.';
+          if (date.isBefore(deal.events.last.date)) {
+            return 'Pilih tanggal sejak peristiwa terakhir.';
+          }
+          return null;
+        },
+      ),
+    }, submit: 'Periksa valuasi');
+    if (fields == null || !mounted || !active(generation)) return;
+    final amount = int.parse(fields['amount']!);
+    final date = parseCalendarDate(fields['date'])!;
+    await submit(deal.command(amount: amount, when: date), 'Periksa valuasi', [
+      info('Investasi', deal.name),
+      info('Nilai sebelumnya', deal.value),
+      info('Nilai terbaru', rp(amount)),
+      info('Tanggal', dateLabel(date)),
+      txt('Valuasi dicatat tanpa arus kas.', 13, muted),
+    ]);
   }
 
   String _principal(Json row) {

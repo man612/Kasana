@@ -25,6 +25,7 @@ import 'reviewed_test.dart' show Memory;
 class _Fixture implements HttpClientAdapter {
   bool budgeting = false;
   bool wealthReport = false;
+  int? ventureValuation;
   final caps = [450000, 150000, 225000];
   int writes = 0;
   Json get plan => {
@@ -257,6 +258,8 @@ class _Fixture implements HttpClientAdapter {
           'name': 'Seri uji',
           'currencyCode': 'IDR',
           'investmentDate': '2027-01-02',
+          'status': 'outstanding',
+          'reviewVersion': 'synthetic-position',
           'principal': '100000',
           'platform': {'name': 'Platform uji'},
           'metrics': {
@@ -537,6 +540,22 @@ class _Fixture implements HttpClientAdapter {
         };
       case '/transactions/reviewed':
         final body = options.data as Json;
+        if (body['operation'] == 'ventureValuation') {
+          expectSync(body['accounts'], []);
+          expectSync(body['payload'], {
+            'deal': 'deal-privat',
+            'version': 'synthetic-position',
+            'date': '2027-02-03',
+            'amount': 0,
+          });
+          ventureValuation = 0;
+          result = {
+            'command': body['command'],
+            'operation': 'ventureValuation',
+            'ids': ['deal-privat', 'valuation-zero'],
+          };
+          break;
+        }
         if (body['operation'] == 'setBillAuto') {
           expectSync(body['payload']['bill'], 'net');
           expectSync(body['payload']['due'], '2099-02-12');
@@ -1095,13 +1114,23 @@ void main() {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
         addTearDown(t.view.reset);
+        final fixture = _Fixture();
         final api = ServerSession(
           Uri.parse('https://synthetic.invalid'),
           Memory(),
-          adapter: _Fixture(),
+          adapter: fixture,
         );
         addTearDown(api.close);
-        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpWidget(
+          page(
+            GlobalKey(),
+            ServerPage(
+              api,
+              hidden: false,
+              clock: () => DateTime.utc(2027, 2, 3),
+            ),
+          ),
+        );
         await t.pumpAndSettle();
         Future<void> choose(String label) async {
           final target = find.text(label).last;
@@ -1120,6 +1149,14 @@ void main() {
         expect(find.text('Rp25.000,125'), findsOneWidget);
         expect(find.text('Pembaruan valuasi'), findsOneWidget);
         expect(find.textContaining('Tanpa arus kas'), findsOneWidget);
+        await choose('Catat valuasi');
+        await t.enterText(find.byKey(const ValueKey('remote-amount')), '0');
+        await choose('Periksa valuasi');
+        expect(find.text('Nilai sebelumnya'), findsOneWidget);
+        expect(find.text('Rp0'), findsWidgets);
+        expect(fixture.ventureValuation, isNull);
+        await choose('Simpan');
+        expect(fixture.ventureValuation, 0);
         expect(t.takeException(), isNull);
       });
       testWidgets('Rentang dan pendorong kekayaan di $width dp', (t) async {
