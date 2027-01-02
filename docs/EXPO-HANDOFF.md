@@ -1,5 +1,11 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · perbandingan arus kas server
+
+Lanjutan dari [06e39b176](https://github.com/man612/Kasana/commit/06e39b176c119e48f82f5056aad425dc2259e230). **Rencana, aset dan pengaturan → Perbandingan arus kas** memuat periode terpilih dan periode sebelumnya dengan jumlah hari yang sama. Angka, kategori dan CSV bersumber dari satu laporan arus kas server, untuk rekening IDR aktif milik pengguna pada zona buku. Transfer dan rencana dikecualikan. Pengembalian dana menyesuaikan pengeluaran periode transaksi asal sesuai mesin laporan server.
+
+Uji API sintetis mencocokkan batas tengah malam WIT, pengembalian lintas tanggal, transfer dan pemisahan sesi. Uji widget mencakup rentang kustom dan ekspor CSV pada [320 dp](review-flutter-indonesia/arus-kas-server/320-arus-kas.png) dan [393 dp](review-flutter-indonesia/arus-kas-server/393-arus-kas.png). Pemeriksaan ADB Windows kembali menghasilkan daftar perangkat kosong.
+
 ## Flutter · checkpoint CI dan APK terverifikasi
 
 Kode aplikasi dan API pada [cc9af9654](https://github.com/man612/Kasana/commit/cc9af96542f3ae3eb3d5388f726592bbf9729c62). [CI](https://github.com/man612/Kasana/actions/runs/53270286823) lulus untuk analisis, tes Flutter, Studio web, kompilasi ARM64 dan verifikasi tanda tangan debug. [APK uji](https://github.com/man612/Kasana/actions/runs/53270286823/artifacts/18455255423) diunduh. Digest arsip cocok dengan GitHub, SHA-256 APK cocok dengan manifest, dan pustaka SQLCipher ARM64 ada di dalamnya. SHA-256 APK `209e7c134f7646423841e92b1295a94571949a9c170586b9a142a0185fe3dea7`.

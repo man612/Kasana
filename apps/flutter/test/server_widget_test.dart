@@ -286,6 +286,39 @@ class _Fixture implements HttpClientAdapter {
             },
           ],
         };
+      case '/stats/cash-flow':
+        final query = options.uri.queryParameters;
+        expectSync(options.headers['X-Timezone'], 'WIT');
+        expectSync(query['accountIds'], 'a1');
+        expectSync(query['excludePlanned'], 'true');
+        expectSync(query['granularity'], 'daily');
+        final first = DateTime.parse('${query['from']}T00:00Z');
+        final last = DateTime.parse('${query['to']}T00:00Z');
+        result = {
+          'periods': [
+            for (
+              var date = first;
+              !date.isAfter(last);
+              date = date.add(const Duration(days: 1))
+            )
+              {
+                'periodStart': dayOf(date),
+                'periodEnd': dayOf(date),
+                'income': date == last ? 1200.25 : 0,
+                'expenses': date == last ? 300 : 0,
+                'netFlow': date == last ? 900.25 : 0,
+                'categories': [
+                  {
+                    'categoryId': 'food',
+                    'name': 'Pangan uji',
+                    'incomeAmount': 0,
+                    'expenseAmount': date == last ? 300 : 0,
+                  },
+                ],
+              },
+          ],
+          'totals': {'income': 1200.25, 'expenses': 300, 'netFlow': 900.25},
+        };
       case '/stats/net-worth-history':
         if (wealthReport) {
           result = {
@@ -1215,6 +1248,77 @@ void main() {
       expect(t.takeException(), isNull);
     });
     for (final width in [320, 393]) {
+      testWidgets('Perbandingan arus kas server di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: _Fixture(),
+        );
+        addTearDown(api.close);
+        final shot = GlobalKey();
+        await t.pumpWidget(
+          page(
+            shot,
+            ServerPage(
+              api,
+              hidden: false,
+              clock: () => DateTime.utc(2027, 2, 3),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        await choose('Masuk');
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Perbandingan arus kas');
+        expect(
+          find.text('Buku server · WIT · 3 hari per periode'),
+          findsOneWidget,
+        );
+        expect(find.text('Rp1.200,25'), findsWidgets);
+        expect(find.text('Tanpa kategori'), findsOneWidget);
+        await capture(t, shot, width, 'arus-kas');
+        await choose('Ubah rentang');
+        await t.enterText(
+          find.byKey(const ValueKey('remote-from')),
+          '2027-02-02',
+        );
+        await choose('Terapkan rentang');
+        expect(
+          find.text('Buku server · WIT · 2 hari per periode'),
+          findsOneWidget,
+        );
+        await choose('Ekspor ringkasan CSV');
+        const clipboard = SystemChannels.platform;
+        String? csv;
+        final messenger = t.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(clipboard, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            csv = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(clipboard, null));
+        await choose('Salin CSV');
+        expect(
+          csv,
+          contains(
+            '2027-02-02;2027-02-03;WIT;Ringkasan;"Total";1200.25;300.00;900.25',
+          ),
+        );
+        expect(csv, contains('"Tanpa kategori";1200.25;0.00;1200.25'));
+        expect(t.takeException(), isNull);
+      });
       testWidgets('Pemetaan CSV impor di $width dp', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);

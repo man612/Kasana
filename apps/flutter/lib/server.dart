@@ -12,6 +12,7 @@ import 'controller.dart';
 import 'csv_export.dart';
 import 'data/bills.dart';
 import 'data/bridge.dart';
+import 'data/cash_comparison.dart';
 import 'data/ledger.dart';
 import 'data/loan_projection.dart';
 import 'data/loans.dart';
@@ -40,6 +41,7 @@ part 'recovery.dart';
 part 'organizer.dart';
 part 'overview.dart';
 part 'wealth.dart';
+part 'server_cash_comparison.dart';
 
 const serverOrigin = String.fromEnvironment('LAJUR_API_ORIGIN');
 

@@ -38,6 +38,7 @@ class ServerSession {
     Object? body,
     String? key,
     String? method,
+    String? timezone,
   }) async {
     if (!RegExp(r'^/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*$')
         .hasMatch(path.split('?').first)) {
@@ -53,6 +54,7 @@ class ServerSession {
             'Cookie': ?_cookie,
             if (path.startsWith('/auth/')) 'Origin': origin.origin,
             'Idempotency-Key': ?key,
+            'X-Timezone': ?timezone,
             if (path == '/transactions/trash' ||
                 path.startsWith('/transactions?') ||
                 path.startsWith('/transactions/by-ids?'))
@@ -70,9 +72,23 @@ class ServerSession {
     Object? body,
     String? key,
     String? method,
+  }) => _response(path, body: body, key: key, method: method);
+
+  Future<Object?> _response(
+    String path, {
+    Object? body,
+    String? key,
+    String? method,
+    String? timezone,
   }) async {
     if (_cookie == null) throw const Refusal(401);
-    final result = await _request(path, body: body, key: key, method: method);
+    final result = await _request(
+      path,
+      body: body,
+      key: key,
+      method: method,
+      timezone: timezone,
+    );
     if (result.statusCode == 204 &&
         (method == 'DELETE' || path.endsWith('/leave'))) {
       return null;
@@ -94,8 +110,15 @@ class ServerSession {
     return data['response'];
   }
 
-  Future<Json> exchange(String path, {Json? body, String? key}) async {
-    final data = await request(path, body: body, key: key);
+  Future<Json> exchange(
+    String path, {
+    Json? body,
+    String? key,
+    String? timezone,
+  }) async {
+    final data = timezone == null
+        ? await request(path, body: body, key: key)
+        : await _response(path, body: body, key: key, timezone: timezone);
     // Settlement is verified separately using /transfer-receipt.
     if (path == '/transactions/reviewed/transfer' && data is List) return {};
     if (data is! Json) throw const Refusal(502);

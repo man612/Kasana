@@ -1,5 +1,9 @@
 # LAJUR. · Keputusan desain Yasman
 
+## Draf Flutter · perbandingan arus kas server
+
+Kedua periode disusun vertikal dengan arus bersih sebagai angka utama. Pemasukan, pengeluaran dan selisih rata kanan. Kontrol rentang dan ekspor berada di atas rincian kategori. Tangkapan sintetis [320 dp](docs/review-flutter-indonesia/arus-kas-server/320-arus-kas.png) dan [393 dp](docs/review-flutter-indonesia/arus-kas-server/393-arus-kas.png).
+
 ## Draf Flutter · tinjauan investasi dan CSV
 
 Tinjauan investasi menempatkan nominal utama di atas rincian mutasi dan tanggal zona buku. Impor menampilkan saldo setelah kelompok disimpan. Ekspor menampilkan cakupan, zona, pilihan catatan dan cuplikan sebelum memilih berkas atau papan klip. Permukaan grafit, aksen biru dan angka tabular mengikuti token Flutter.

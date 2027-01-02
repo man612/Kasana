@@ -173,6 +173,7 @@ class MainActivity : FlutterActivity() {
             "LAJUR-jurnal-server.csv",
             "LAJUR-portofolio.csv",
             "LAJUR-perbandingan-arus-kas.csv",
+            "LAJUR-perbandingan-arus-kas-server.csv",
         )
     }
 }

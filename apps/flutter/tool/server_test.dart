@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lajur/book.dart' show instantOf;
+import 'package:lajur/data/cash_comparison.dart';
 import 'package:lajur/data/session.dart';
 import 'package:lajur/data/server_book.dart';
 import 'package:lajur/data/statement.dart';
@@ -126,6 +127,43 @@ void main() {
       expect(history.points.last.net, 21300000);
       expect(history.points.last.liabilities, 0);
       expect((await ServerBook.load(outsider)).total, 190000);
+      await book.changeZone(2);
+      await entry(api, source, -25, '2025-02-17T14:59:59.999Z');
+      await entry(api, source, 120, '2025-02-17T15:00:00.000Z');
+      final cashBook = await ServerBook.load(api);
+      final cashRange = CashWindow.parse(
+        '2025-02-18',
+        '2025-02-18',
+        cashBook.now,
+      );
+      final comparison = await CashComparison.load(cashBook, cashRange);
+      expect(comparison.zone, 'WIT');
+      expect(comparison.recent, (income: 3012000, expenses: 1200000));
+      expect(comparison.previous, (income: 0, expenses: 2500));
+      expect(
+        comparison.csv,
+        contains(
+          '2025-02-17;2025-02-17;WIT;Ringkasan;"Total";0.00;25.00;-25.00',
+        ),
+      );
+      final original = (await cashBook.journal(search: '12000')).single;
+      final refund = cashBook.entry(
+        source: source,
+        delta: 700,
+        note: 'Pengembalian uji',
+        category: cashBook.categories.first['id'],
+        refund: original,
+      );
+      refund['body']['payload']['time'] = '2025-02-18T15:00:00.000Z';
+      await cashBook.submit(refund);
+      final nextRange = CashWindow.parse(
+        '2025-02-19',
+        '2025-02-19',
+        cashBook.now,
+      );
+      final nextComparison = await CashComparison.load(cashBook, nextRange);
+      expect(nextComparison.recent, (income: 0, expenses: 500000));
+      expect(nextComparison.previous, (income: 3012000, expenses: 1130000));
       await api.logout();
       await api.login(
         '${uuid.v4()}@example.test',
@@ -134,6 +172,10 @@ void main() {
       );
       await expectLater(
         WealthDrivers.load(book, range),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 403)),
+      );
+      await expectLater(
+        CashComparison.load(cashBook, cashRange),
         throwsA(isA<Refusal>().having((e) => e.status, 'status', 403)),
       );
     },
