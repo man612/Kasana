@@ -1,5 +1,9 @@
 # LAJUR. · Keputusan desain Yasman
 
+## Draf Flutter · rekonsiliasi posisi portofolio
+
+Selisih nilai menjadi angka utama. Kedua total rata kanan. Posisi yang berbeda atau hanya ada di satu buku muncul sebelum posisi yang cocok, dengan rincian unit, modal dan harga saat dibuka. Tangkapan sintetis [320 dp](docs/review-flutter-indonesia/rekonsiliasi-portofolio/320-posisi.png) dan [393 dp](docs/review-flutter-indonesia/rekonsiliasi-portofolio/393-posisi.png).
+
 ## Draf Flutter · perbandingan arus kas server
 
 Kedua periode disusun vertikal dengan arus bersih sebagai angka utama. Pemasukan, pengeluaran dan selisih rata kanan. Kontrol rentang dan ekspor berada di atas rincian kategori. Tangkapan sintetis [320 dp](docs/review-flutter-indonesia/arus-kas-server/320-arus-kas.png) dan [393 dp](docs/review-flutter-indonesia/arus-kas-server/393-arus-kas.png).

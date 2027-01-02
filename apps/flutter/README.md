@@ -40,6 +40,8 @@ Modifikasi LAJUR berasal dari proyek MoneyMatter. AGPL-3.0-only sesuai LICENSE d
 - Di riwayat, hanya catatan aktif terakhir setiap aset yang bisa dibatalkan. Referensinya tetap terpakai. **Ekspor CSV** menyalin semua baris aktif ke papan klip. Teks ini bisa terlihat oleh aplikasi lain. Gunakan [data sintetis dan panduan uji](../../docs/review-flutter-indonesia/investasi/README.md).
 - [Skema 5](lib/data/investment_store.dart) menambahkan riwayat aset ke SQLCipher. Migrasi satu arah. Hindari memasang APK lama setelah buku diperbarui. [Uji perhitungan dan penyimpanan](test/investments_test.dart) serta [uji tampilan](test/portfolio_widget_test.dart) mencakup migrasi, buka ulang dan lebar 320 serta 393 dp.
 
+- Untuk membandingkan kedua buku, buka **Buku server → Rencana, aset dan pengaturan → Portofolio**, pilih portofolio IDR, lalu **Rekonsiliasi posisi**. Pemeriksaan baca-saja membandingkan unit, modal, harga dan nilai menurut kode aset. Pilih posisi untuk melihat rincian kedua sisi.
+
 ### Rencana lokal
 
 Buat rekening percobaan dan tampilkan nominal. Ketuk **ikon kalender** di sebelah ikon mata. [Rencana](lib/planner.dart) menyimpan data di buku lokal dan tidak membutuhkan login. Titik kuning menunjukkan ada periode yang perlu dikonfirmasi.

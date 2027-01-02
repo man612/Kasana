@@ -319,6 +319,36 @@ class _Fixture implements HttpClientAdapter {
           ],
           'totals': {'income': 1200.25, 'expenses': 300, 'netFlow': 900.25},
         };
+      case '/investments/portfolios':
+        expectSync(options.method, 'GET');
+        result = [
+          {'id': 'sample', 'name': 'Portofolio uji'},
+        ];
+      case '/investments/portfolios/sample/positions':
+        expectSync(options.method, 'GET');
+        result = [
+          {
+            'symbol': 'SERVER',
+            'units': 1000000,
+            'cost': 300,
+            'price': 300,
+            'value': 300,
+          },
+          {
+            'symbol': 'UJI',
+            'units': 1500000,
+            'cost': 1503,
+            'price': 1001,
+            'value': 1502,
+          },
+          {
+            'symbol': 'SAMA',
+            'units': 1000000,
+            'cost': 800,
+            'price': 800,
+            'value': 800,
+          },
+        ];
       case '/stats/net-worth-history':
         if (wealthReport) {
           result = {
@@ -1248,6 +1278,85 @@ void main() {
       expect(t.takeException(), isNull);
     });
     for (final width in [320, 393]) {
+      testWidgets('Rekonsiliasi posisi lokal dan server di $width dp', (
+        t,
+      ) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final portfolio = Portfolio.restore([
+          for (final (asset, units, price, fee) in [
+            ('UJI', '1,5', '1000', '3'),
+            ('LOKAL', '2', '100', '0'),
+            ('SAMA', '1', '800', '0'),
+          ])
+            Trade.parse(
+              asset: asset,
+              date: '2027-01-01',
+              kind: TradeKind.buy,
+              units: units,
+              price: price,
+              fee: fee,
+            ),
+          for (final kind in [TradeKind.buy, TradeKind.sell])
+            Trade.parse(
+              asset: 'TERJUAL',
+              date: '2027-01-01',
+              kind: kind,
+              units: '1',
+              price: '50',
+              fee: '0',
+            ),
+        ]);
+        final container = ProviderContainer(
+          overrides: [
+            workspaceProvider.overrideWithValue(
+              Workspace(Book(portfolio: portfolio)),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final local = container.read(bookProvider.notifier);
+        final fixture = _Fixture();
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        final shot = GlobalKey();
+        await t.pumpWidget(
+          page(shot, ServerPage(api, local: local, hidden: false)),
+        );
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        await choose('Masuk');
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Portofolio');
+        await choose('Portofolio uji');
+        await choose('Rekonsiliasi posisi');
+        expect(find.text('3 dari 4 posisi berbeda'), findsOneWidget);
+        expect(find.text('Rp102'), findsOneWidget);
+        expect(find.text('Hanya lokal'), findsOneWidget);
+        expect(find.text('Hanya server'), findsOneWidget);
+        expect(find.text('TERJUAL'), findsNothing);
+        await capture(t, shot, width, 'posisi');
+        await choose('UJI');
+        expect(find.text('1,5'), findsNWidgets(2));
+        expect(find.text('Rp1.501'), findsNothing);
+        expect(find.text('Rp1.502'), findsOneWidget);
+        expect(find.text('Rp1.503'), findsNWidgets(2));
+        expect(fixture.posts, 0);
+        expect(local.current.portfolio, same(portfolio));
+        expect(t.takeException(), isNull);
+      });
       testWidgets('Perbandingan arus kas server di $width dp', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);

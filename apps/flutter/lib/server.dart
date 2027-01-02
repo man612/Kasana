@@ -18,6 +18,7 @@ import 'data/loan_projection.dart';
 import 'data/loans.dart';
 import 'data/organizer.dart';
 import 'data/overview.dart';
+import 'data/portfolio_comparison.dart';
 import 'data/reviewed.dart';
 import 'data/session.dart';
 import 'data/server_book.dart';
@@ -42,6 +43,7 @@ part 'organizer.dart';
 part 'overview.dart';
 part 'wealth.dart';
 part 'server_cash_comparison.dart';
+part 'server_portfolio_comparison.dart';
 
 const serverOrigin = String.fromEnvironment('LAJUR_API_ORIGIN');
 

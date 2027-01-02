@@ -111,7 +111,7 @@ extension _Resources on _ServerPageState {
         case _Family.trash:
           await restoreRow(selected);
         case _Family.investments:
-          await positions(path);
+          await positions(path, selected);
         case _Family.budgets:
           await budgetLines(selected['id']);
         case _Family.categories || _Family.tags || _Family.vehicles:
@@ -327,17 +327,23 @@ extension _Resources on _ServerPageState {
     });
   }
 
-  Future<void> positions(String root) async {
+  Future<void> positions(String root, Json portfolio) async {
+    final generation = _generation;
     final path = '$root/positions';
     final rows = rowsOf(await api.request(path));
-    if (!mounted) return;
+    if (!mounted || !active(generation)) return;
+    final canCompare = widget.local != null;
     final i = await options(context, 'Posisi · harga manual', [
       'Tambah posisi',
+      if (canCompare) 'Rekonsiliasi posisi',
       for (final row in rows)
         '${row['symbol']} · ${rp(rupiah(row['value']))} · Ubah harga',
     ], -1);
-    if (!mounted || i == null) return;
-    final prior = i == 0 ? null : rows[i - 1];
+    if (!mounted || i == null || !active(generation)) return;
+    if (canCompare && i == 1) {
+      return comparePortfolio(portfolio['id'], portfolio['name']);
+    }
+    final prior = i == 0 ? null : rows[i - (canCompare ? 2 : 1)];
     final form = await _form(context, 'Posisi', {
       if (prior == null) ...{
         'symbol': const _Field('Kode'),

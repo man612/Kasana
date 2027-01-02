@@ -1,5 +1,11 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · rekonsiliasi posisi portofolio
+
+Lanjutan dari [79d710b4f](https://github.com/man612/Kasana/commit/79d710b4fc56b17ddca637dd235de110d5c51b9c). **Rencana, aset dan pengaturan → Portofolio → pilih portofolio → Rekonsiliasi posisi** membandingkan posisi terbuka di buku lokal dengan posisi harga manual di portofolio server IDR terpilih. Kode aset menentukan pasangan. Ringkasan menampilkan selisih nilai, jumlah posisi berbeda, dan aset yang hanya ada di satu buku. Rincian menampilkan unit, modal dan harga pada tiap sisi. Perbandingan ini baca-saja.
+
+Uji API sintetis mencakup 1,5 unit pada harga Rp1.001 yang dibulatkan sekali menjadi Rp1.502, akses ke portofolio pemilik lain, serta pemisahan sesi. Uji widget [320 dp](review-flutter-indonesia/rekonsiliasi-portofolio/320-posisi.png) dan [393 dp](review-flutter-indonesia/rekonsiliasi-portofolio/393-posisi.png) memeriksa selisih, posisi sepihak, pengecualian aset terjual habis dan rincian nominal. ADB Windows kembali menghasilkan daftar perangkat kosong.
+
 ## Flutter · perbandingan arus kas server
 
 Lanjutan dari [06e39b176](https://github.com/man612/Kasana/commit/06e39b176c119e48f82f5056aad425dc2259e230). **Rencana, aset dan pengaturan → Perbandingan arus kas** memuat periode terpilih dan periode sebelumnya dengan jumlah hari yang sama. Angka, kategori dan CSV bersumber dari satu laporan arus kas server, untuk rekening IDR aktif milik pengguna pada zona buku. Transfer dan rencana dikecualikan. Pengembalian pengeluaran mengurangi pengeluaran pada periode transaksi asal sesuai mesin laporan server.

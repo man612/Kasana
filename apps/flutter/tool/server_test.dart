@@ -3,8 +3,9 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lajur/book.dart' show instantOf;
+import 'package:lajur/book.dart' show instantOf, Portfolio, Trade, TradeKind;
 import 'package:lajur/data/cash_comparison.dart';
+import 'package:lajur/data/portfolio_comparison.dart';
 import 'package:lajur/data/session.dart';
 import 'package:lajur/data/server_book.dart';
 import 'package:lajur/data/statement.dart';
@@ -164,6 +165,75 @@ void main() {
       final nextComparison = await CashComparison.load(cashBook, nextRange);
       expect(nextComparison.recent, (income: 0, expenses: 500000));
       expect(nextComparison.previous, (income: 3012000, expenses: 1130000));
+      final created = await api.exchange(
+        '/investments/portfolios',
+        body: {'name': 'Portofolio uji', 'displayCurrencyCode': 'IDR'},
+      );
+      final portfolioId = created['id'] as String;
+      final positionsPath = '/investments/portfolios/$portfolioId/positions';
+      Future<void> record(String symbol, int units, int cost, int price) async {
+        final version = uuid.v4();
+        final response = await api.exchange(
+          positionsPath,
+          body: {
+            'version': version,
+            'previous': null,
+            'symbol': symbol,
+            'name': 'Aset $symbol',
+            'units': units,
+            'cost': cost,
+            'price': price,
+          },
+        );
+        expect(response['version'], version);
+      }
+
+      await record('UJI', 1500000, 1503, 1001);
+      await record('SERVER', 1000000, 300, 300);
+      final localPortfolio = Portfolio.restore([
+        Trade.parse(
+          asset: 'UJI',
+          date: '2025-02-17',
+          kind: TradeKind.buy,
+          units: '1,5',
+          price: '1000',
+          fee: '3',
+        ),
+        Trade.parse(
+          asset: 'LOKAL',
+          date: '2025-02-17',
+          kind: TradeKind.buy,
+          units: '2',
+          price: '100',
+          fee: '0',
+        ),
+      ]);
+      final portfolio = await PortfolioComparison.load(
+        cashBook,
+        portfolioId,
+        localPortfolio,
+      );
+      expect(
+        (portfolio.localValue, portfolio.serverValue, portfolio.differences),
+        (1700, 1802, 3),
+      );
+      expect(portfolio.positions.map((position) => position.status), [
+        PositionStatus.different,
+        PositionStatus.localOnly,
+        PositionStatus.serverOnly,
+      ]);
+      expect(portfolio.positions.first.server!.units, 1500000);
+      expect(portfolio.positions.first.server!.cost, 1503);
+      expect(portfolio.positions.first.server!.value, 1502);
+      final otherBook = await ServerBook.load(outsider);
+      await expectLater(
+        PortfolioComparison.load(
+          otherBook,
+          portfolioId,
+          const Portfolio.empty(),
+        ),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
+      );
       await api.logout();
       await api.login(
         '${uuid.v4()}@example.test',
@@ -176,6 +246,10 @@ void main() {
       );
       await expectLater(
         CashComparison.load(cashBook, cashRange),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 403)),
+      );
+      await expectLater(
+        PortfolioComparison.load(cashBook, portfolioId, localPortfolio),
         throwsA(isA<Refusal>().having((e) => e.status, 'status', 403)),
       );
     },
