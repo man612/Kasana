@@ -2,11 +2,23 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Jeda Yasman · mandat sesi penerus
+
+Yasman meminta menutup sesi setelah tahap pengurutan aturan kategori teruji, tersimpan dan terverifikasi di GitHub. Saat Yasman memakai **`lanjut lajur paling baru`**, aktifkan Codex Goals pada thread penerus dan jalankan prosedur [AGENTS.md](../AGENTS.md). Gunakan HEAD remote terbaru, periksa [CI cabang Flutter](https://github.com/man612/Kasana/actions/workflows/flutter-indonesia.yml?query=branch%3Aproduct%2Fflutter-indonesia), lalu lanjutkan penyelarasan antar buku dan sisa fungsi yang relevan pada matriks. Kerjakan rombak UI/UX setelah fase fungsi mengikuti [DESIGN.md](../DESIGN.md). Penyempurnaan riwayat target, inventaris umum, perluasan anggaran dan koreksi jadwal kompleks masih terbuka.
+
+Pertahankan cakupan tetap di bawah. Uji HP dan seluruh fitur AI ditunda. Gunakan data sintetis dan Rp0. Commit serta push setiap milestone teruji, cocokkan SHA lokal dengan GitHub, dan catat hasil serta langkah berikutnya di bagian atas handoff.
+
 ## Arahan Yasman · selesaikan fungsi sebelum rombak UI/UX
 
 Kesampingkan pengujian HP pada tahap ini. Lanjutkan pemeriksaan host, API sintetis dan CI dengan Flutter sebagai jalur utama. Prioritaskan koreksi jadwal, rekonsiliasi transaksi, penyelarasan antar buku dan fungsi wajib lain pada [matriks paritas](FLUTTER-PARITAS.md) sebelum perombakan UI/UX. Riwayat validasi Moto G45 tetap tercatat di bawah untuk tahap selanjutnya.
 
 **Cakupan tetap produk.** LAJUR khusus Indonesia, IDR sebagai satu-satunya mata uang pengguna, dan zona buku WIB/WITA/WIT. Integrasi bank luar negeri dan pilihan mata uang lain di luar cakupan. Tunda seluruh fitur dan otomasi berbasis AI sampai Yasman meminta kembali. Otomasi berbasis aturan tetap bisa dilanjutkan. Keputusan ini juga tercatat di [AGENTS](../AGENTS.md), [produk](../PRODUCT.md) dan [matriks paritas](FLUTTER-PARITAS.md). Gunakan bagian ini sebagai mandat terbaru.
+
+## Flutter · pengurutan aturan kategori non-AI
+
+Lanjutan dari [0028f4d80](https://github.com/man612/Kasana/commit/0028f4d806b14cff215a01201d881ea5b5061ba2). **Aturan kategori → Susun aturan** menyediakan naik dan turun, tinjauan, batal dan simpan. Server memeriksa urutan awal di bawah kunci baris. Jika urutan tujuan sudah tersimpan, permintaan ulang mengembalikan hasil yang sama. Urutan yang disimpan dari sesi lain memerlukan tinjauan baru.
+
+Analisis Flutter, 42 uji widget server, satu skenario API sintetis, typecheck, lint dan pemeriksaan matriks lulus. Uji 320 dan 393 dp memeriksa batal dan simpan. API menolak urutan lama dengan HTTP 409, memulihkan hasil permintaan ulang dan memisahkan akses antar pengguna.
 
 ## Flutter · rincian penerima dan alias
 

@@ -140,6 +140,7 @@ export const updateAutomationBodySchema = z.object({
 
 export const reorderAutomationsBodySchema = z.object({
   ids: uniqueRecordIds({ max: AUTOMATION_LIMITS.maxRules }),
+  before: uniqueRecordIds({ max: AUTOMATION_LIMITS.maxRules }).optional(),
 });
 
 export const previewAutomationBodySchema = z

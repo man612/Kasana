@@ -32,6 +32,7 @@ class _Fixture implements HttpClientAdapter {
   bool csvImport = false;
   bool duplicatePair = false;
   String? payeeAlias;
+  List<String>? ruleOrder;
   List<Json>? imported;
   final caps = [450000, 150000, 225000];
   int writes = 0;
@@ -223,8 +224,26 @@ class _Fixture implements HttpClientAdapter {
           rule = options.data as Json;
           result = rule;
         } else {
-          result = [];
+          result = [
+            for (final id in ruleOrder ?? <String>[])
+              {
+                'id': id,
+                'name': id == 'r1' ? 'Sarapan' : 'Makan siang',
+                'isEnabled': false,
+              },
+          ];
         }
+      case '/automations/reorder':
+        expectSync(options.method, 'PUT');
+        expectSync(options.data, {
+          'before': ['r1', 'r2'],
+          'ids': ['r2', 'r1'],
+        });
+        ruleOrder = ['r2', 'r1'];
+        result = [
+          {'id': 'r2'},
+          {'id': 'r1'},
+        ];
       case '/automations/preview':
         result = {
           'scannedCount': 1,
@@ -1487,6 +1506,45 @@ void main() {
       expect(t.takeException(), isNull);
     });
     for (final width in [320, 393]) {
+      testWidgets('Tinjau urutan aturan kategori di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()..ruleOrder = ['r1', 'r2'];
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> tap(Finder target) async {
+          await t.ensureVisible(target.last);
+          await t.pumpAndSettle();
+          await t.tap(target.last);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> order() async {
+          await tap(find.text('Rencana, aset dan pengaturan'));
+          await tap(find.text('Aturan kategori'));
+          await tap(find.text('Susun aturan'));
+          await tap(find.byTooltip('Naikkan Makan siang'));
+          expect(find.text('1. Makan siang'), findsOneWidget);
+          await tap(find.text('Periksa urutan'));
+        }
+
+        await tap(find.text('Masuk'));
+        await order();
+        expect(fixture.ruleOrder, ['r1', 'r2']);
+        await tap(find.text('Kembali'));
+        expect(fixture.ruleOrder, ['r1', 'r2']);
+        await order();
+        await tap(find.text('Simpan'));
+        expect(fixture.ruleOrder, ['r2', 'r1']);
+        expect(fixture.balance, 50000);
+      });
       testWidgets('Rincian penerima dan alias di $width dp', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);

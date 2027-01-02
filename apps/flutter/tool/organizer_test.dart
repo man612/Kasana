@@ -170,6 +170,33 @@ void main() {
         expect(ruleKeyword(row), 'Roti');
         expect(row['isEnabled'], enabled);
       }
+      for (final name in ['Roti', 'Belanja']) {
+        await api.exchange('/automations', body: {...rule, 'name': name});
+      }
+      final beforeRules = await Collection.rules.load(api);
+      final beforeIds = beforeRules.map((row) => row['id']).toList();
+      final newOrder = [beforeIds[1], beforeIds[2], beforeIds[0]];
+      Future<List<Json>> reorder(
+        ServerSession client,
+        List<Object?> ids,
+      ) async => rowsOf(
+        await client.request(
+          '/automations/reorder',
+          method: 'PUT',
+          body: {'ids': ids, 'before': beforeIds},
+        ),
+      );
+      expect((await reorder(peer, newOrder)).map((row) => row['id']), newOrder);
+      await expectLater(
+        reorder(api, beforeIds.reversed.toList()),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 409)),
+      );
+      expect((await reorder(api, newOrder)).map((row) => row['id']), newOrder);
+      expect(
+        (await Collection.rules.load(api))
+            .every((row) => row['isEnabled'] == false),
+        true,
+      );
       final platform = await api.exchange('/venture/platforms', body: title);
       expect(
         (await Collection.platforms.load(api)).single['id'],
@@ -502,6 +529,10 @@ void main() {
       );
       final other = connect();
       await register(other);
+      await expectLater(
+        reorder(other, newOrder),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 409)),
+      );
       await expectLater(
         other.exchange(receiverPath),
         throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),

@@ -9,6 +9,11 @@ extension _Organizer on _ServerPageState {
       section.title,
       (c) => [
         LajurAction('Tambah', () => Navigator.pop(c, <String, dynamic>{})),
+        if (section == Collection.rules && all.length > 1)
+          TextButton(
+            onPressed: () => Navigator.pop(c, {'reorder': true}),
+            child: const Text('Susun aturan'),
+          ),
         if (all.isEmpty) ...[gap(16), txt('Belum ada data.', 13, muted)],
         if (section == Collection.payees && all.length == 200)
           txt('Menampilkan 200 penerima pertama.', 13, muted),
@@ -37,6 +42,9 @@ extension _Organizer on _ServerPageState {
       ],
     );
     if (!mounted || choice == null) return;
+    if (section == Collection.rules && choice['reorder'] == true) {
+      return reorderRules(all);
+    }
     if (choice.isEmpty) return createItem(section);
     final path = '${section.path}/${choice['id']}';
     final name = choice['name'] as String;
@@ -529,6 +537,76 @@ extension _Organizer on _ServerPageState {
     await run(() async {
       await api.request(path, method: method, body: body);
       notice = 'Perubahan dikonfirmasi server.';
+    });
+  }
+
+  Future<void> reorderRules(List<Json> rows) async {
+    final generation = _generation;
+    final draft = [...rows];
+    final before = rows.map((row) => row['id']).toList();
+    final confirm = await sheet<bool>(
+      context,
+      'Susun aturan',
+      (c) => [
+        StatefulBuilder(
+          builder: (c, set) {
+            void move(int old, int next) =>
+                set(() => draft.insert(next, draft.removeAt(old)));
+            final changed = draft.indexed.any(
+              (entry) => entry.$2['id'] != before[entry.$1],
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, row) in draft.indexed)
+                  Row(
+                    children: [
+                      Expanded(child: txt('${i + 1}. ${row['name']}', 14)),
+                      IconButton(
+                        tooltip: 'Naikkan ${row['name']}',
+                        onPressed: i > 0 ? () => move(i, i - 1) : null,
+                        icon: const Icon(LucideIcons.chevron_up),
+                      ),
+                      IconButton(
+                        tooltip: 'Turunkan ${row['name']}',
+                        onPressed: i + 1 < draft.length
+                            ? () => move(i, i + 1)
+                            : null,
+                        icon: const Icon(LucideIcons.chevron_down),
+                      ),
+                    ],
+                  ),
+                if (changed) ...[
+                  gap(10),
+                  LajurAction('Periksa urutan', () => Navigator.pop(c, true)),
+                ],
+              ],
+            );
+          },
+        ),
+      ],
+    );
+    if (confirm != true || !mounted || !active(generation)) return;
+    final ids = draft.map((row) => row['id']).toList();
+    final approved = await _review(context, 'Periksa urutan aturan', [
+      for (final (i, row) in draft.indexed)
+        if (row['id'] != before[i]) info('Urutan ${i + 1}', row['name']),
+      txt('Aturan aktif akan diperiksa sesuai urutan ini.', 13, muted),
+    ]);
+    if (!approved || !mounted || !active(generation)) return;
+    await run(() async {
+      final saved = rowsOf(
+        await api.request(
+          '/automations/reorder',
+          method: 'PUT',
+          body: {'ids': ids, 'before': before},
+        ),
+      );
+      if (saved.length != ids.length ||
+          saved.indexed.any((entry) => entry.$2['id'] != ids[entry.$1])) {
+        throw const Refusal(502);
+      }
+      notice = 'Urutan aturan disimpan.';
     });
   }
 
