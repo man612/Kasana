@@ -53,8 +53,9 @@ class StatementTable {
     if (quoted) throw const FormatException('Tanda kutip CSV belum ditutup.');
     addField();
     if (row.length > 1 || row.single.isNotEmpty) records.add(row);
-    if (records.isEmpty)
+    if (records.isEmpty) {
       throw const FormatException('Tempel judul kolom dan mutasi.');
+    }
     final headers = records.removeAt(0);
     if (headers.length < 4 ||
         headers.length > 24 ||
