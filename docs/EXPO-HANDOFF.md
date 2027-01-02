@@ -8,6 +8,8 @@ Lanjutan dari [64a9497d](https://github.com/man612/Kasana/commit/64a9497d10e3191
 
 Uji sintetis mencocokkan alokasi dua rekening, penurunan Rp25,25, saldo terkini Rp225,75 dan penolakan akses pengguna lain. [320 dp](review-flutter-indonesia/target/320-riwayat-target.png) dan [393 dp](review-flutter-indonesia/target/393-riwayat-target.png) mencakup rincian, riwayat kosong dan Back.
 
+Kode [5dad98cce](https://github.com/man612/Kasana/commit/5dad98cce24c5414b662cfafa246a53e11f00e0a) lulus analisis, 148 tes host dan 5 skenario API sintetis. [CI](https://github.com/man612/Kasana/actions/runs/53301339304) meluluskan build web, build APK ARM64 dan verifikasi tanda tangan debug. Digest arsip dan checksum [APK uji](https://github.com/man612/Kasana/actions/runs/53301339304/artifacts/18466847834) cocok. APK memuat SQLCipher ARM64. SHA-256 APK `b660bfc6e2f02d4196bcf8c2ff5b39bdd6ebd239dbf34da0492dbdd7e2c052b6`.
+
 Berikutnya, lanjutkan inventaris umum dan perubahan nilai yang tercatat di matriks, lalu koreksi jadwal kompleks. Formulir Flutter untuk target server masih memakai satu rekening. Riwayat perubahan pembagian rekening target masih terbuka.
 
 ## Flutter · selaraskan batas anggaran gabungan
