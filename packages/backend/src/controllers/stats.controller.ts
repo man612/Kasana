@@ -27,6 +27,7 @@ import { getExpensesAmountForPeriodReport } from '@services/stats/reports/expens
 import { getInvestmentContributionsReport } from '@services/stats/reports/investment-contributions.report';
 import { getNetWorthDriversReport } from '@services/stats/reports/net-worth-drivers.report';
 import { getNetWorthHistoryReport } from '@services/stats/reports/net-worth-history.report';
+import { getNetWorthReconciliationReport } from '@services/stats/reports/net-worth-reconciliation.report';
 import { getPivotTableReport } from '@services/stats/reports/pivot.report';
 import {
   getMonthlySpendingsByCategoriesReport,
@@ -202,6 +203,14 @@ const netWorthHistorySchema = z.object({
 export const getNetWorthHistory = createController(netWorthHistorySchema, async ({ user, query }) => ({
   data: await getNetWorthHistoryReport({ userId: user.id, ...query }),
 }));
+
+export const getNetWorthReconciliation = createController(
+  z.object({ query: withDateOrder(z.object(dateRange({ required: true })).strict()) }),
+  async ({ user, query, res }) => {
+    res.set('Cache-Control', 'private, no-store');
+    return { data: await getNetWorthReconciliationReport({ userId: user.id, ...query }) };
+  },
+);
 
 const investmentContributionsSchema = z.object({
   query: withDateOrder(

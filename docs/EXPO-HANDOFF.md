@@ -1,5 +1,11 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · rekonsiliasi laporan kekayaan
+
+Lanjutan dari [7bd67f34d](https://github.com/man612/Kasana/commit/7bd67f34d537ffa2da5b583aa71d1270c75fae30). **Kekayaan bersih → Rekonsiliasi** membandingkan kekayaan awal dan akhir bulan dengan arus kas nyata, hasil portofolio, valuasi dan mutasi privat tertaut, serta perubahan kendaraan dan kewajiban. Satu snapshot server dipakai pada zona buku. Sisa perubahan tampil eksplisit untuk nilai yang belum terurai.
+
+Uji API sintetis mencocokkan mutasi privat WIT Rp13.750 dan kekayaan akhir dengan laporan histori, serta menguji persamaan rekonsiliasi. Uji widget 320 dan 393 dp mencakup rentang kustom, nominal hingga sen dan perubahan privat positif maupun negatif.
+
 ## Flutter · cakupan ekspor CSV
 
 Lanjutan dari [29f2cd7cb](https://github.com/man612/Kasana/commit/29f2cd7cb74235cb2f3afafa6e5b4e37ed14e59b). Jurnal server menawarkan ekspor halaman dan semua hasil filter. Ekspor lintas halaman membaca satu snapshot untuk mutasi buatan pengguna pada rekening IDR aktif, termasuk tiap sisi pembayaran yang tercatat. Catatan opsional. Portofolio lokal dan perbandingan arus kas juga menawarkan simpan berkas Android dan papan klip.

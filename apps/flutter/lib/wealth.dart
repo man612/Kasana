@@ -1,22 +1,34 @@
 part of 'server.dart';
 
-enum _WealthAction { range, drivers, history }
+enum _WealthAction { range, drivers, history, reconcile }
 
 extension _Wealth on _ServerPageState {
   Future<void> showWealth() async {
     final generation = _generation;
     DateTime today() => localTime(widget.clock(), book.zone);
     var range = WealthRange.recent(today());
-    bool drivers = false;
+    var view = _WealthAction.history;
     while (active(generation)) {
       final current = book;
-      final history = drivers ? null : await WealthHistory.load(current, range);
-      final report = drivers ? await WealthDrivers.load(current, range) : null;
+      final history = view == _WealthAction.history
+          ? await WealthHistory.load(current, range)
+          : null;
+      final report = view == _WealthAction.drivers
+          ? await WealthDrivers.load(current, range)
+          : null;
+      final reconciliation = view == _WealthAction.reconcile
+          ? await WealthReconciliation.load(current, range)
+          : null;
       if (!mounted || !active(generation)) return;
-      final warning = history?.warning ?? report!.warning;
+      final warning =
+          history?.warning ?? report?.warning ?? reconciliation!.warning;
       final action = await sheet<_WealthAction>(
         context,
-        drivers ? 'Pendorong kekayaan' : 'Kekayaan bersih',
+        switch (view) {
+          _WealthAction.drivers => 'Pendorong kekayaan',
+          _WealthAction.reconcile => 'Rekonsiliasi kekayaan',
+          _ => 'Kekayaan bersih',
+        },
         (c) => [
           txt(
             '${dateLabel(range.from)} – ${dateLabel(range.to)} · Bulanan',
@@ -31,13 +43,16 @@ extension _Wealth on _ServerPageState {
                 onPressed: () => Navigator.pop(c, _WealthAction.range),
                 child: const Text('Ubah rentang'),
               ),
-              TextButton(
-                onPressed: () => Navigator.pop(
-                  c,
-                  drivers ? _WealthAction.history : _WealthAction.drivers,
-                ),
-                child: Text(drivers ? 'Lihat histori' : 'Lihat pendorong'),
-              ),
+              for (final (item, label) in [
+                (_WealthAction.history, 'Lihat histori'),
+                (_WealthAction.drivers, 'Lihat pendorong'),
+                (_WealthAction.reconcile, 'Rekonsiliasi'),
+              ])
+                if (item != view)
+                  TextButton(
+                    onPressed: () => Navigator.pop(c, item),
+                    child: Text(label),
+                  ),
             ],
           ),
           if (warning.missingPrices)
@@ -114,6 +129,77 @@ extension _Wealth on _ServerPageState {
               ),
             ],
           ],
+          if (reconciliation != null) ...[
+            txt(
+              'Saldo penutupan, arus kas tersimpan dan perubahan nilai · ${zones[current.zone]}',
+              13,
+              muted,
+            ),
+            for (final period in reconciliation.periods.reversed) ...[
+              gap(14),
+              group(
+                [
+                  txt(
+                    '${dateLabel(period.from)} – ${dateLabel(period.to)}',
+                    12,
+                    muted,
+                  ),
+                  gap(8),
+                  txt('Kekayaan akhir', 13, muted),
+                  figure(reportRupiah(period.closing), 26),
+                  info('Kekayaan awal', reportRupiah(period.opening), inset: 6),
+                  info(
+                    'Perubahan',
+                    reportRupiah(period.closing - period.opening),
+                    inset: 6,
+                  ),
+                  gap(8),
+                  info('Arus kas bersih', reportRupiah(period.cash), inset: 6),
+                  info('Pemasukan', reportRupiah(period.income), inset: 6),
+                  info('Pengeluaran', reportRupiah(period.expenses), inset: 6),
+                  info(
+                    'Hasil portofolio',
+                    reportRupiah(period.portfolio),
+                    inset: 6,
+                  ),
+                  info(
+                    'Perubahan nilai privat',
+                    reportRupiah(period.privateValue),
+                    inset: 6,
+                  ),
+                  info(
+                    'Mutasi privat tertaut',
+                    reportRupiah(period.privateCash),
+                    inset: 6,
+                  ),
+                  info(
+                    'Perubahan nilai kendaraan',
+                    reportRupiah(period.vehicles),
+                    inset: 6,
+                  ),
+                  info(
+                    'Perubahan kewajiban',
+                    reportRupiah(period.liabilities),
+                    inset: 6,
+                  ),
+                  info(
+                    'Sisa perubahan',
+                    reportRupiah(period.difference),
+                    inset: 6,
+                    ink: period.difference == 0 ? mint : lemon,
+                  ),
+                  if (period.difference != 0)
+                    txt(
+                      'Sisa dapat mencakup saldo awal, penyesuaian atau pergerakan di luar rincian ini.',
+                      12,
+                      muted,
+                    ),
+                ],
+                color: raised,
+                pad: 12,
+              ),
+            ],
+          ],
         ],
       );
       if (action == null || !mounted || !active(generation)) return;
@@ -141,7 +227,7 @@ extension _Wealth on _ServerPageState {
           }
         }
       } else {
-        drivers = action == _WealthAction.drivers;
+        view = action;
       }
     }
   }

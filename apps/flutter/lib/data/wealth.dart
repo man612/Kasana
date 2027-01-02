@@ -1,4 +1,4 @@
-import '../book.dart' show parseCalendarDate, rp;
+import '../book.dart' show parseCalendarDate, rp, zones;
 import 'reviewed.dart';
 import 'server_book.dart';
 
@@ -115,6 +115,143 @@ class WealthHistory {
       points.add((date: date, assets: assets, liabilities: debt, net: net));
     }
     return WealthHistory._(points, _warning(response['degraded']));
+  }
+}
+
+typedef WealthReconciledPeriod = ({
+  DateTime from,
+  DateTime to,
+  int opening,
+  int closing,
+  int income,
+  int expenses,
+  int cash,
+  int portfolio,
+  int privateValue,
+  int privateCash,
+  int vehicles,
+  int liabilities,
+  int difference,
+});
+
+class WealthReconciliation {
+  final List<WealthReconciledPeriod> periods;
+  final WealthWarning warning;
+  const WealthReconciliation._(this.periods, this.warning);
+
+  static Future<WealthReconciliation> load(
+    ServerBook book,
+    WealthRange range,
+  ) async {
+    final api = book.session;
+    if (api.owner.scope != book.scope) throw const Refusal(403);
+    final data = await api.exchange(
+      '/stats/net-worth-reconciliation?from=${dayOf(range.from)}&to=${dayOf(range.to)}',
+    );
+    if (api.owner.scope != book.scope) throw const Refusal(403);
+    if (data['zone'] != zones[book.zone]) throw const Refusal(409);
+    final points = _list(data['points']);
+    final flows = _list(data['cash']);
+    final portfolio = _list(data['portfolio']);
+    if (points.length != flows.length ||
+        points.length != portfolio.length ||
+        points.isEmpty) {
+      throw const Refusal(502);
+    }
+    final venture = <String, int>{};
+    for (final item in _list(data['venture'])) {
+      final row = _object(item);
+      final month = row['month'];
+      if (month is! String) throw const Refusal(502);
+      final date = parseCalendarDate('$month-01');
+      if (date == null ||
+          date.isBefore(DateTime.utc(range.from.year, range.from.month)) ||
+          date.isAfter(range.to) ||
+          venture.containsKey(month)) {
+        throw const Refusal(502);
+      }
+      venture[month] = reportCents(row['cash']);
+    }
+    const day = Duration(days: 1);
+    var next = range.from;
+    var opening = _anchor(data['opening'], next.subtract(day));
+    final periods = <WealthReconciledPeriod>[];
+    for (final (i, item) in points.indexed) {
+      final flow = _object(flows[i]);
+      final driver = _object(portfolio[i]);
+      final to = range.checkedDate(flow['periodEnd']);
+      final monthEnd = DateTime.utc(next.year, next.month + 1, 0);
+      final expectedEnd = monthEnd.isBefore(range.to) ? monthEnd : range.to;
+      if (flow['periodStart'] != dayOf(next) ||
+          to != expectedEnd ||
+          driver['periodEnd'] != dayOf(to)) {
+        throw const Refusal(502);
+      }
+      final close = _anchor(item, to);
+      final income = reportCents(flow['income']);
+      final expenses = reportCents(flow['expenses']);
+      final cash = reportCents(flow['netFlow']);
+      if (income - expenses != cash) throw const Refusal(502);
+      final result = reportCents(driver['growth']);
+      final privateValue = close.ventures - opening.ventures;
+      final privateCash = venture[dayOf(to).substring(0, 7)] ?? 0;
+      final vehicles = close.vehicles - opening.vehicles;
+      final liabilities = close.liabilities - opening.liabilities;
+      periods.add((
+        from: next,
+        to: to,
+        opening: opening.net,
+        closing: close.net,
+        income: income,
+        expenses: expenses,
+        cash: cash,
+        portfolio: result,
+        privateValue: privateValue,
+        privateCash: privateCash,
+        vehicles: vehicles,
+        liabilities: liabilities,
+        difference:
+            close.net -
+            opening.net -
+            cash -
+            result -
+            privateValue -
+            privateCash -
+            vehicles -
+            liabilities,
+      ));
+      opening = close;
+      next = to.add(day);
+    }
+    if (next != range.to.add(day)) throw const Refusal(502);
+    final warnings = _list(data['warnings']).map(_warning).toList();
+    return WealthReconciliation._(periods, (
+      missingPrices: warnings.any((warning) => warning.missingPrices),
+      fallbackRates: warnings.any((warning) => warning.fallbackRates),
+    ));
+  }
+
+  static ({int net, int liabilities, int ventures, int vehicles}) _anchor(
+    Object? value,
+    DateTime date,
+  ) {
+    final row = _object(value);
+    final assets = _object(row['assets']);
+    final assetsTotal = reportCents(row['assetsTotal']);
+    final liabilities = reportCents(row['liabilitiesTotal']);
+    final net = reportCents(row['netWorth']);
+    if (row['date'] != dayOf(date) ||
+        assetsTotal + liabilities != net ||
+        assets.values.map(reportCents).fold(0, (a, b) => a + b) !=
+            assetsTotal) {
+      throw const Refusal(502);
+    }
+    return (
+      net: net,
+      liabilities: liabilities,
+      ventures: reportCents(assets['ventures']),
+      vehicles: reportCents(assets['vehicles']),
+    );
   }
 }
 

@@ -317,6 +317,46 @@ class _Fixture implements HttpClientAdapter {
           ],
           'degraded': {'missingPrices': true},
         };
+      case '/stats/net-worth-reconciliation':
+        expectSync(options.uri.queryParameters, {
+          'from': '2027-01-10',
+          'to': '2027-01-25',
+        });
+        result = {
+          'zone': 'WIT',
+          'opening': {
+            'date': '2027-01-09',
+            'assets': {'cash': 59400.5, 'ventures': 500, 'vehicles': 0},
+            'assetsTotal': 59900.5,
+            'liabilitiesTotal': -10000.25,
+            'netWorth': 49900.25,
+          },
+          'points': [
+            {
+              'date': '2027-01-25',
+              'assets': {'cash': 59540.5, 'ventures': 460, 'vehicles': 0},
+              'assetsTotal': 60000.5,
+              'liabilitiesTotal': -10000.25,
+              'netWorth': 50000.25,
+            },
+          ],
+          'cash': [
+            {
+              'periodStart': '2027-01-10',
+              'periodEnd': '2027-01-25',
+              'income': 200,
+              'expenses': 100,
+              'netFlow': 100,
+            },
+          ],
+          'portfolio': [
+            {'periodEnd': '2027-01-25', 'growth': 0},
+          ],
+          'venture': [
+            {'month': '2027-01', 'cash': 40},
+          ],
+          'warnings': [],
+        };
       case '/stats/net-worth-drivers':
         expectSync(options.uri.queryParameters, {
           'from': '2027-01-10',
@@ -1331,6 +1371,12 @@ void main() {
         );
         await choose('Lihat histori');
         expect(find.text('Rp50.000,25'), findsOneWidget);
+        await choose('Rekonsiliasi');
+        expect(find.text('Rp50.000,25'), findsOneWidget);
+        expect(find.text('Rp49.900,25'), findsOneWidget);
+        expect(find.text('−Rp40'), findsOneWidget);
+        expect(find.text('Rp40'), findsOneWidget);
+        expect(find.text('Sisa perubahan'), findsOneWidget);
         expect(t.takeException(), isNull);
       });
       testWidgets('Periksa catat otomatis untuk jadwal terbatas $width dp', (

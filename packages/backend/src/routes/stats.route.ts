@@ -15,6 +15,7 @@ router.get('/combined-balance-history', statsController.getCombinedBalanceHistor
 router.get('/cash-flow', statsController.getCashFlow);
 router.get('/net-worth-drivers', statsController.getNetWorthDrivers);
 router.get('/net-worth-history', statsController.getNetWorthHistory);
+router.get('/net-worth-reconciliation', statsController.getNetWorthReconciliation);
 router.get('/investment-contributions', statsController.getInvestmentContributions);
 router.get('/venture-contributions', statsController.getVentureContributions);
 router.get('/pivot', statsController.getPivotReport);

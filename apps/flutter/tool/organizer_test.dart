@@ -5,6 +5,7 @@ import 'package:lajur/data/session.dart';
 import 'package:lajur/data/server_book.dart';
 import 'package:lajur/data/reviewed.dart';
 import 'package:lajur/data/venture.dart';
+import 'package:lajur/data/wealth.dart';
 import 'package:uuid/uuid.dart';
 
 import '../test/reviewed_test.dart' show Memory;
@@ -443,6 +444,27 @@ void main() {
       final end = await VentureDealView.load(reconciled, dealId);
       expect(end.cost, 'Rp125.250,25');
       expect(end.events.last.transactions, [expense['id']]);
+      final span = WealthRange.parse(dayOf(cashDay), dayOf(cashDay), cashDay);
+      final reconciliation = await WealthReconciliation.load(reconciled, span);
+      final reconciledPeriod = reconciliation.periods.single;
+      expect(reconciledPeriod.privateCash, 1375000);
+      final history = await WealthHistory.load(reconciled, span);
+      expect(reconciledPeriod.closing, history.points.single.net);
+      expect(
+        reconciledPeriod.cash,
+        reconciledPeriod.income - reconciledPeriod.expenses,
+      );
+      expect(
+        reconciledPeriod.opening +
+            reconciledPeriod.cash +
+            reconciledPeriod.portfolio +
+            reconciledPeriod.privateValue +
+            reconciledPeriod.privateCash +
+            reconciledPeriod.vehicles +
+            reconciledPeriod.liabilities +
+            reconciledPeriod.difference,
+        reconciledPeriod.closing,
+      );
       final other = connect();
       await register(other);
       await expectLater(
