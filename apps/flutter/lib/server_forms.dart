@@ -24,6 +24,7 @@ Future<Map<String, String>?> _form(
   Map<String, _Field> fields, {
   String submit = 'Periksa',
   String? hint,
+  String? featuredAmount,
 }) {
   final values = {
     for (final e in fields.entries)
@@ -88,10 +89,15 @@ Future<Map<String, String>?> _form(
                     initialValue: f.initial,
                     maxLines: f.multiline ? 6 : 1,
                     maxLength: f.multiline ? 5500 : null,
+                    style: id == featuredAmount ? face(28, w: 620) : null,
                     decoration: InputDecoration(
                       labelText: f.label,
                       filled: true,
                       fillColor: raised,
+                      prefixText: id == featuredAmount ? 'Rp ' : null,
+                      prefixStyle: id == featuredAmount
+                          ? face(23, c: muted)
+                          : null,
                     ),
                     keyboardType: f.numeric ? TextInputType.number : null,
                     inputFormatters: f.numeric
@@ -352,22 +358,56 @@ extension _Transactions on _ServerPageState {
   }
 
   Future<void> importRows() async {
+    String? document;
+    if (supportsCsvDocument) {
+      final scope = book.scope;
+      final source = await options(context, 'Sumber mutasi', [
+        'Tempel mutasi',
+        'Pilih berkas CSV atau teks',
+      ], -1);
+      if (!mounted || source == null) return;
+      if (source == 1) {
+        try {
+          document = await openStatementDocument();
+        } on FormatException {
+          if (mounted) {
+            warn('Gunakan berkas CSV atau teks UTF-8 hingga 5.500 karakter.');
+          }
+          return;
+        } on PlatformException catch (error) {
+          if (mounted) {
+            warn(
+              error.code == 'file_too_large'
+                  ? 'Pilih berkas hingga 5.500 karakter.'
+                  : 'Berkas belum dapat dibaca.',
+            );
+          }
+          return;
+        }
+        if (!mounted || document == null) return;
+        await WidgetsBinding.instance.endOfFrame;
+        if (!active(_generation) || book.scope != scope) return;
+      }
+    }
+    if (!mounted) return;
     final generation = _generation;
     final values = await _form(
       context,
       'Impor mutasi',
       {
         'bank': _Field('Rekening', choices: sources),
-        'format': const _Field(
+        'format': _Field(
           'Format',
-          choices: {
+          initial: document == null ? 'text' : ';',
+          choices: const {
             'text': 'Teks mutasi',
             ',': 'CSV dengan koma',
             ';': 'CSV dengan titik koma',
             '\t': 'TSV dengan tab',
           },
         ),
-        'input': const _Field('Tempel mutasi', multiline: true),
+        if (document == null)
+          'input': const _Field('Tempel mutasi', multiline: true),
       },
       hint:
           'Maksimal 20 mutasi · ${zones[book.zone]}. Teks mutasi memakai referensi, waktu, rupiah bertanda dan catatan. Pisahkan dengan titik koma atau tab.',
@@ -375,7 +415,7 @@ extension _Transactions on _ServerPageState {
     if (!mounted || values == null || !active(generation)) return;
     try {
       final format = values['format']!;
-      final input = values['input']!;
+      final input = document ?? values['input']!;
       final lines = format == 'text'
           ? book.statement(input)
           : await _mapStatement(StatementTable.parse(input, format));
@@ -386,6 +426,14 @@ extension _Transactions on _ServerPageState {
         book.draft('import', id, payload: lines),
         'Impor ${lines.length} baris',
         [
+          group([
+            txt(sources[id]!, 15, corn, 660),
+            gap(10),
+            txt('Saldo setelah impor', 13, muted),
+            figure(rp(rupiah(book.account(id)['currentBalance']) + sum), 30),
+            info('Perubahan bersih', rp(sum), inset: 6),
+          ], color: raised),
+          gap(6),
           for (final e in lines)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -397,11 +445,6 @@ extension _Transactions on _ServerPageState {
               ),
               trailing: txt(rp(e['delta'])),
             ),
-          info(sources[id]!, rp(sum)),
-          info(
-            'Saldo akhir',
-            rp(rupiah(book.account(id)['currentBalance']) + sum),
-          ),
         ],
       );
     } on FormatException catch (e) {

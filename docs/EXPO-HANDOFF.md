@@ -1,5 +1,13 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · draf tinjauan dan pemilih dokumen
+
+Lanjutan dari [c9c8eb4da](https://github.com/man612/Kasana/commit/c9c8eb4daf8f03530f39fc6fbc30299aca5897c0). Nominal investasi, saldo setelah impor dan cakupan ekspor kini menjadi fokus tinjauan. [Draf dan tangkapan 320 serta 393 dp](../DESIGN.md#draf-flutter--tinjauan-investasi-dan-csv) mengikuti grafit, angka tabular dan aksen yang sudah digunakan. Gestur dan susunan tambah transaksi Kotlin tetap menjadi acuan.
+
+Impor Android bisa mengambil CSV, TSV atau teks UTF-8 dari pemilih dokumen. Berkas dibaca untuk tinjauan lokal tanpa menyimpan salinannya. Pilihan tempel tetap tersedia. Uji widget simulasi mencakup batal, pemetaan, nominal dan simpan ke pemilih dokumen pada 320 serta 393 dp.
+
+**Perangkat**. Moto G45 belum tersambung ke Cloud. Uji simpan CSV, HTTPS lewat browser, Keystore, TalkBack, Back, keyboard, pemulihan setelah penghentian aplikasi dan kelancaran gestur masih perlu perangkat. Pengujian HTTPS menggunakan origin sintetis yang dikonfigurasi saat build. iOS menunggu Mac.
+
 ## Flutter · rekonsiliasi laporan kekayaan
 
 Lanjutan dari [7bd67f34d](https://github.com/man612/Kasana/commit/7bd67f34d537ffa2da5b583aa71d1270c75fae30). **Kekayaan bersih → Rekonsiliasi** membandingkan kekayaan awal dan akhir bulan dengan arus kas nyata, hasil portofolio, valuasi dan mutasi privat tertaut, serta perubahan kendaraan dan kewajiban. Satu snapshot server dipakai pada zona buku. Sisa perubahan tampil eksplisit untuk nilai yang belum terurai.

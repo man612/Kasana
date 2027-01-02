@@ -804,27 +804,35 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       context,
       'Ekspor ${items.length} baris',
       (c) => [
-        txt(
-          all
-              ? 'CSV memuat mutasi buatan Anda di rekening IDR aktif yang cocok dengan filter, termasuk setiap sisi dari rekening tersebut.'
-              : 'CSV memuat halaman dan filter aktif.',
-          13,
-          muted,
-        ),
+        group([
+          txt(all ? 'Semua hasil filter' : 'Halaman jurnal', 14, white, 650),
+          info('Zona waktu', zones[source.zone], inset: 6),
+          info('Catatan', notes ? 'Disertakan' : 'Dikecualikan', inset: 6),
+        ], color: raised),
         gap(12),
-        txt(
-          all
-              ? journalCsv(
+        if (all) txt('Mutasi buatan Anda pada rekening IDR aktif.', 13, muted),
+        gap(6),
+        group(
+          [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Text(
+                journalCsv(
                   items.take(4).toList(),
                   source.zone,
                   sources,
                   notes: notes,
-                )
-              : csv,
-          12,
+                ),
+                style: face(12),
+              ),
+            ),
+          ],
+          color: raised,
+          pad: 12,
         ),
-        if (all && items.length > 4)
+        if (items.length > 4)
           txt('Cuplikan 4 dari ${items.length} baris.', 12, muted),
+        gap(12),
         txt('Aplikasi lain dapat membaca papan klip.', 12, muted),
         gap(12),
         ...csvDestinations(c),

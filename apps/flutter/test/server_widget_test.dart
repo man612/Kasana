@@ -589,7 +589,7 @@ class _Fixture implements HttpClientAdapter {
               ...row,
               'id': 'export-$i',
               'account': 'Tunai',
-              'amount': '1200.50',
+              'amount': '${1200 + i}.50',
               'note': null,
             },
         ];
@@ -741,6 +741,18 @@ Widget page(GlobalKey shot, Widget server) => RepaintBoundary(
 );
 
 void main() {
+  setUpAll(() async {
+    for (final (font, src) in [
+      ('Inter', 'assets/Inter.ttf'),
+      (
+        'packages/flutter_lucide/lucide',
+        'packages/flutter_lucide/lib/fonts/lucide.ttf',
+      ),
+    ]) {
+      await (FontLoader(font)..addFont(rootBundle.load(src))).load();
+    }
+  });
+
   test(
     '51 salinan, respons parsial, sesi berganti dan versi kedaluwarsa',
     () async {
@@ -983,63 +995,68 @@ void main() {
     expect(csv, contains('""halo""'));
     expect(journalCsv(rows, 2, names, notes: false), isNot(contains('rumus')));
   });
-  testWidgets('Simpan jurnal server di Android, halaman dan semua hasil', (
-    t,
-  ) async {
-    t.view.devicePixelRatio = 1;
-    t.view.physicalSize = const Size(320, 640);
-    addTearDown(t.view.reset);
-    final api = ServerSession(
-      Uri.parse('https://synthetic.invalid'),
-      Memory(),
-      adapter: _Fixture()..includeRows = true,
-    );
-    addTearDown(api.close);
-    const documents = MethodChannel('id.lajur.lab.lajur/csv');
-    final messenger = t.binding.defaultBinaryMessenger;
-    var attempts = 0;
-    messenger.setMockMethodCallHandler(documents, (call) async {
-      expect(call.method, 'save');
-      expect(call.arguments['name'], 'LAJUR-jurnal-server.csv');
-      final csv = utf8.decode(call.arguments['bytes'] as Uint8List);
-      expect(csv, contains('"Tunai";-1200'));
-      expect(csv, isNot(contains('Rahasia')));
-      expect(csv, isNot(contains('Nasi')));
-      if (attempts == 2) {
-        expect(csv.split('\r\n'), hasLength(32));
-        expect(csv, contains('-1200.5'));
-      }
-      return ++attempts >= 2;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(documents, null));
-    await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: true)));
-    await t.pumpAndSettle();
-    Future<void> choose(Finder target) async {
-      await t.ensureVisible(target.last);
-      await t.pumpAndSettle();
-      await t.tap(target.last);
-      await t.pumpAndSettle();
-    }
+  for (final width in [320, 393]) {
+    testWidgets(
+      'Simpan jurnal server di Android, halaman dan semua hasil di $width dp',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: _Fixture()..includeRows = true,
+        );
+        addTearDown(api.close);
+        const documents = MethodChannel('id.lajur.lab.lajur/csv');
+        final messenger = t.binding.defaultBinaryMessenger;
+        var attempts = 0;
+        messenger.setMockMethodCallHandler(documents, (call) async {
+          expect(call.method, 'save');
+          expect(call.arguments['name'], 'LAJUR-jurnal-server.csv');
+          final csv = utf8.decode(call.arguments['bytes'] as Uint8List);
+          expect(csv, contains('"Tunai";-1200'));
+          expect(csv, isNot(contains('Rahasia')));
+          expect(csv, isNot(contains('Nasi')));
+          if (attempts == 2) {
+            expect(csv.split('\r\n'), hasLength(32));
+            expect(csv, contains('-1200.5'));
+          }
+          return ++attempts >= 2;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(documents, null));
+        final shot = GlobalKey();
+        await t.pumpWidget(page(shot, ServerPage(api, hidden: true)));
+        await t.pumpAndSettle();
+        Future<void> choose(Finder target) async {
+          await t.ensureVisible(target.last);
+          await t.pumpAndSettle();
+          await t.tap(target.last);
+          await t.pumpAndSettle();
+        }
 
-    await choose(find.text('Masuk'));
-    expect(find.text('Ekspor halaman CSV'), findsNothing);
-    await choose(find.byTooltip('Buka nominal'));
-    for (final saved in [false, true]) {
-      await choose(find.text('Ekspor halaman CSV'));
-      await choose(find.text('Waktu, rekening dan rupiah'));
-      await choose(find.text('Simpan berkas CSV'));
-      expect(
-        find.text('Berkas CSV disimpan.'),
-        saved ? findsOneWidget : findsNothing,
-      );
-    }
-    await choose(find.text('Ekspor semua hasil CSV'));
-    await choose(find.text('Waktu, rekening dan rupiah'));
-    expect(find.text('Cuplikan 4 dari 31 baris.'), findsOneWidget);
-    await choose(find.text('Simpan berkas CSV'));
-    expect(attempts, 3);
-    expect(t.takeException(), isNull);
-  });
+        await choose(find.text('Masuk'));
+        expect(find.text('Ekspor halaman CSV'), findsNothing);
+        await choose(find.byTooltip('Buka nominal'));
+        for (final saved in [false, true]) {
+          await choose(find.text('Ekspor halaman CSV'));
+          await choose(find.text('Waktu, rekening dan rupiah'));
+          await choose(find.text('Simpan berkas CSV'));
+          expect(
+            find.text('Berkas CSV disimpan.'),
+            saved ? findsOneWidget : findsNothing,
+          );
+        }
+        await choose(find.text('Ekspor semua hasil CSV'));
+        await choose(find.text('Waktu, rekening dan rupiah'));
+        expect(find.text('Cuplikan 4 dari 31 baris.'), findsOneWidget);
+        await capture(t, shot, width, 'ekspor');
+        await choose(find.text('Simpan berkas CSV'));
+        expect(attempts, 3);
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
   for (final error in [409, 503]) {
     testWidgets('Kirim ulang sesuai persetujuan · $error', (t) async {
       t.view.devicePixelRatio = 1;
@@ -1148,17 +1165,6 @@ void main() {
     },
   );
   group('Pemulihan buku server', () {
-    setUpAll(() async {
-      for (final (font, src) in [
-        ('Inter', 'assets/Inter.ttf'),
-        (
-          'packages/flutter_lucide/lucide',
-          'packages/flutter_lucide/lib/fonts/lucide.ttf',
-        ),
-      ]) {
-        await (FontLoader(font)..addFont(rootBundle.load(src))).load();
-      }
-    });
     testWidgets('Ganti kata sandi tanpa menyimpan isian di layar 320 dp', (
       t,
     ) async {
@@ -1214,6 +1220,16 @@ void main() {
         t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
         addTearDown(t.view.reset);
         final fixture = _Fixture()..csvImport = true;
+        const input =
+            'Catatan,Rupiah,Referensi,Tanggal\n"Uji, csv",-1250,SATU,2025-01-01';
+        const documents = MethodChannel('id.lajur.lab.lajur/csv');
+        final messenger = t.binding.defaultBinaryMessenger;
+        var opens = 0;
+        messenger.setMockMethodCallHandler(documents, (call) async {
+          expect(call.method, 'open');
+          return ++opens == 1 ? null : Uint8List.fromList(utf8.encode(input));
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(documents, null));
         final api = ServerSession(
           Uri.parse('https://synthetic.invalid'),
           Memory(),
@@ -1233,12 +1249,21 @@ void main() {
         await choose('Masuk');
         await choose('Catat di server');
         await choose('Impor mutasi');
-        await choose('Teks mutasi');
-        await choose('CSV dengan koma');
-        await t.enterText(
-          find.byKey(const ValueKey('remote-input')),
-          'Catatan,Rupiah,Referensi,Tanggal\n"Uji, csv",-1250,SATU,2025-01-01',
-        );
+        if (width == 393) {
+          await choose('Pilih berkas CSV atau teks');
+          expect(fixture.imported, isNull);
+          await choose('Catat di server');
+          await choose('Impor mutasi');
+          await choose('Pilih berkas CSV atau teks');
+          expect(opens, 2);
+          await choose('CSV dengan titik koma');
+          await choose('CSV dengan koma');
+        } else {
+          await choose('Tempel mutasi');
+          await choose('Teks mutasi');
+          await choose('CSV dengan koma');
+          await t.enterText(find.byKey(const ValueKey('remote-input')), input);
+        }
         await choose('Periksa');
         expect(find.text('Petakan kolom mutasi'), findsOneWidget);
         await choose('Periksa');
@@ -1262,9 +1287,10 @@ void main() {
           adapter: fixture,
         );
         addTearDown(api.close);
+        final shot = GlobalKey();
         await t.pumpWidget(
           page(
-            GlobalKey(),
+            shot,
             ServerPage(
               api,
               hidden: false,
@@ -1308,6 +1334,7 @@ void main() {
         await choose('Biaya rekening uji');
         expect(find.text('Saldo rekening tetap.'), findsOneWidget);
         expect(fixture.ventureFee, isNull);
+        await capture(t, shot, width, 'periksa-biaya');
         await choose('Simpan');
         expect(fixture.ventureFee, 1250);
         expect(t.takeException(), isNull);

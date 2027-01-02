@@ -20,6 +20,19 @@ enum CsvName {
 
 bool get supportsCsvDocument =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+const _documents = MethodChannel('id.lajur.lab.lajur/csv');
+
+Future<String?> openStatementDocument() async {
+  final bytes = await _documents.invokeMethod<Uint8List>('open');
+  if (bytes == null) return null;
+  final text = utf8.decode(bytes);
+  if (text.isEmpty || text.length > 5500) {
+    throw const FormatException(
+      'Pilih berkas teks UTF-8 hingga 5.500 karakter.',
+    );
+  }
+  return text;
+}
 
 List<Widget> csvDestinations(BuildContext context) => [
   if (supportsCsvDocument) ...[
@@ -47,8 +60,7 @@ Future<String?> saveCsv(
     await Clipboard.setData(ClipboardData(text: csv));
     return 'CSV disalin ke papan klip.';
   }
-  const channel = MethodChannel('id.lajur.lab.lajur/csv');
-  final written = await channel.invokeMethod<bool>('save', {
+  final written = await _documents.invokeMethod<bool>('save', {
     'name': name.filename,
     'bytes': Uint8List.fromList(utf8.encode(csv)),
   });

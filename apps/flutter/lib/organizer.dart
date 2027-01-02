@@ -99,30 +99,39 @@ extension _Organizer on _ServerPageState {
       context,
       deal.name,
       (c) => [
-        txt('Nilai tercatat', 13, muted),
-        figure(deal.value, 28),
-        if (!deal.valued)
-          txt('Estimasi dari biaya perolehan dan distribusi.', 13, lemon),
-        gap(10),
-        info('Biaya perolehan', deal.cost, inset: 6),
-        info('Distribusi bersih', deal.distributions, inset: 6),
-        info('Laba atau rugi', deal.result, inset: 6),
+        group([
+          info(deal.platform, dateLabel(deal.date), inset: 2),
+          gap(12),
+          txt('Nilai tercatat', 13, muted),
+          figure(deal.value, 34),
+          if (!deal.valued)
+            txt('Estimasi dari biaya perolehan dan distribusi.', 13, lemon),
+          gap(12),
+          info(
+            'Laba atau rugi',
+            deal.result,
+            inset: 6,
+            ink: deal.result.startsWith('−') ? red : white,
+          ),
+          info('Distribusi bersih', deal.distributions, inset: 6),
+        ], color: raised),
         gap(12),
+        info('Biaya perolehan', deal.cost, inset: 6),
         info('Modal awal', deal.principal, inset: 6),
-        info('Tanggal investasi', dateLabel(deal.date), inset: 6),
-        info('Platform', deal.platform, inset: 6),
         if (deal.editable &&
             pending.isEmpty &&
-            (deal.events.isNotEmpty || deal.cost != 'Rp0')) ...[
+            deal.events.isEmpty &&
+            deal.cost != 'Rp0') ...[
           gap(12),
-          LajurAction(
-            deal.events.isEmpty ? 'Catat investasi awal' : 'Catat valuasi',
-            () => Navigator.pop(c, 'value'),
-          ),
+          LajurAction('Catat investasi awal', () => Navigator.pop(c, 'value')),
         ],
         if (deal.editable && pending.isEmpty && deal.events.isNotEmpty) ...[
-          gap(8),
+          gap(12),
           LajurAction('Catat arus investasi', () => Navigator.pop(c, 'cash')),
+          TextButton(
+            onPressed: () => Navigator.pop(c, 'value'),
+            child: const Text('Catat valuasi'),
+          ),
         ],
         gap(14),
         txt('Peristiwa investasi', 16, white, 650),
@@ -194,38 +203,59 @@ extension _Organizer on _ServerPageState {
       return;
     }
     final today = localTime(widget.clock(), book.zone);
-    final fields = await _form(context, 'Catat valuasi', {
-      'amount': _Field(
-        'Nilai terbaru (Rp)',
-        numeric: true,
-        optional: true,
-        validate: (s) => int.tryParse(s) == null ? 'Isi nilai terbaru.' : null,
-      ),
-      'date': _Field(
-        'Tanggal valuasi (YYYY-MM-DD)',
-        initial: dayOf(today),
-        validate: (s) {
-          final date = parseCalendarDate(s);
-          if (date == null) return 'Gunakan format YYYY-MM-DD.';
-          if (date.isAfter(today)) return 'Tanggal belum tiba.';
-          if (date.isBefore(deal.events.last.date)) {
-            return 'Pilih tanggal sejak peristiwa terakhir.';
-          }
-          return null;
-        },
-      ),
-    }, submit: 'Periksa valuasi');
+    final fields = await _form(
+      context,
+      'Catat valuasi',
+      {
+        'amount': _Field(
+          'Nilai terbaru (Rp)',
+          numeric: true,
+          optional: true,
+          validate: (s) =>
+              int.tryParse(s) == null ? 'Isi nilai terbaru.' : null,
+        ),
+        'date': _Field(
+          'Tanggal valuasi (YYYY-MM-DD)',
+          initial: dayOf(today),
+          validate: (s) {
+            final date = parseCalendarDate(s);
+            if (date == null) return 'Gunakan format YYYY-MM-DD.';
+            if (date.isAfter(today)) return 'Tanggal belum tiba.';
+            if (date.isBefore(deal.events.last.date)) {
+              return 'Pilih tanggal sejak peristiwa terakhir.';
+            }
+            return null;
+          },
+        ),
+      },
+      submit: 'Periksa valuasi',
+      featuredAmount: 'amount',
+    );
     if (fields == null || !mounted || !active(generation)) return;
     final amount = int.parse(fields['amount']!);
     final date = parseCalendarDate(fields['date'])!;
     await submit(deal.command(amount: amount, when: date), 'Periksa valuasi', [
-      info('Investasi', deal.name),
-      info('Nilai sebelumnya', deal.value),
-      info('Nilai terbaru', rp(amount)),
-      info('Tanggal', dateLabel(date)),
+      _ventureReview(deal, 'Nilai terbaru', rp(amount), [
+        info('Nilai sebelumnya', deal.value),
+        info('Tanggal', dateLabel(date)),
+      ]),
       txt('Valuasi dicatat tanpa arus kas.', 13, muted),
     ]);
   }
+
+  Widget _ventureReview(
+    VentureDealView deal,
+    String label,
+    String amount,
+    List<Widget> details,
+  ) => group([
+    txt(deal.name, 15, corn, 660),
+    gap(12),
+    txt(label, 13, muted),
+    figure(amount, 33),
+    gap(10),
+    ...details,
+  ], color: raised);
 
   Future<Json?> _pickVentureJournal(
     String kind,
@@ -306,6 +336,13 @@ extension _Organizer on _ServerPageState {
         for (final entry in ventureCashKinds.entries)
           ListTile(
             contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              ventureInflow(entry.key)
+                  ? LucideIcons.arrow_down_left
+                  : LucideIcons.arrow_up_right,
+              color: ventureInflow(entry.key) ? mint : corn,
+              size: 20,
+            ),
             title: Text(entry.value),
             onTap: () => Navigator.pop(c, entry.key),
           ),
@@ -363,6 +400,7 @@ extension _Organizer on _ServerPageState {
       hint: carries
           ? 'Isi nilai bersih sesuai bukti pembayaran. Server memeriksa perhitungan bagi hasil.'
           : null,
+      featuredAmount: 'gross',
     );
     if (fields == null || !mounted || !active(generation)) return;
     final gross = int.parse(fields['gross']!);
@@ -390,11 +428,11 @@ extension _Organizer on _ServerPageState {
       ),
       'Periksa ${ventureKind(kind).toLowerCase()}',
       [
-        info('Investasi', deal.name),
-        info('Tanggal · ${zones[book.zone]}', dateLabel(date)),
-        info(carries ? 'Bruto' : 'Nominal', rp(gross)),
-        if (carries) info('Bersih diterima', rp(net)),
-        if (value != null) info('Nilai tersisa', rp(value)),
+        _ventureReview(deal, carries ? 'Bersih diterima' : 'Nominal', rp(net), [
+          info('Tanggal · ${zones[book.zone]}', dateLabel(date)),
+          if (carries) info('Bruto', rp(gross)),
+          if (value != null) info('Nilai tersisa', rp(value)),
+        ]),
         if (row != null)
           _movement(row)
         else

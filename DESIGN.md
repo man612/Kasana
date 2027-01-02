@@ -1,5 +1,16 @@
 # LAJUR. · Keputusan desain Yasman
 
+## Draf Flutter · tinjauan investasi dan CSV
+
+Tinjauan investasi menempatkan nominal utama di atas rincian mutasi dan tanggal zona buku. Impor menampilkan saldo setelah kelompok disimpan. Ekspor menampilkan cakupan, zona, pilihan catatan dan cuplikan sebelum memilih berkas atau papan klip. Permukaan grafit, aksen biru dan angka tabular mengikuti token Flutter.
+
+| Tinjauan            | 320 dp                                                                      | 393 dp                                                                      |
+| ------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Biaya investasi     | [PNG](docs/review-flutter-indonesia/investasi-privat/320-periksa-biaya.png) | [PNG](docs/review-flutter-indonesia/investasi-privat/393-periksa-biaya.png) |
+| Ekspor hasil filter | [PNG](docs/review-flutter-indonesia/investasi-privat/320-ekspor.png)        | [PNG](docs/review-flutter-indonesia/investasi-privat/393-ekspor.png)        |
+
+Tangkapan dari Flutter di Linux dengan data sintetis, DPR 1 dan tanpa perubahan zoom atau skala font. Persetujuan visual tetap di Yasman.
+
 ## Draf Flutter · 2 Januari 2027
 
 Pratinjau anggaran mengikuti referensi Yasman. Nominal utama di atas batang pembagian, pilihan arah dengan kapsul putih bergerak di atas grafit, ikon kategori berwarna dan angka rata kanan. Warna membantu mengenali kategori. Label teks dan angka tetap menjadi acuan. Gerak mengikuti pengaturan pengurangan animasi. Lihat hasil uji sintetis [320 dp](docs/review-flutter-indonesia/anggaran/320-batas.png) dan [393 dp](docs/review-flutter-indonesia/anggaran/393-batas.png).
