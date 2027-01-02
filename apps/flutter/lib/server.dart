@@ -51,6 +51,7 @@ part 'server_portfolio_comparison.dart';
 part 'server_import_history.dart';
 part 'server_contributions.dart';
 part 'server_savings_goal.dart';
+part 'server_vehicle.dart';
 part 'server_duplicate_review.dart';
 part 'server_payees.dart';
 
@@ -742,7 +743,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     if (!hidden) reload();
   }
 
-  String money(int n) => hidden ? '••••••' : rp(n);
+  String money(int cents) => hidden ? '••••••' : reportRupiah(cents);
   List<Widget> signIn() => [
     if (restoreFailed)
       TextButton(
@@ -941,9 +942,9 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   txt('Saldo rekening', 14, muted, 600),
-                  if (money(book.total).length <= 9) ...[
+                  if (money(book.totalCents).length <= 9) ...[
                     gap(3),
-                    figure(money(book.total), 26),
+                    figure(money(book.totalCents), 26),
                   ],
                 ],
               ),
@@ -952,15 +953,16 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
             zoneButton(),
           ],
         ),
-        if (money(book.total).length > 9) figure(money(book.total), 26),
+        if (money(book.totalCents).length > 9)
+          figure(money(book.totalCents), 26),
       ] else ...[
         gap(12),
         txt('Saldo rekening · ${zones[book.zone]}', 13, muted),
-        figure(money(book.total), 26),
+        figure(money(book.totalCents), 26),
       ],
       gap(12),
       for (final a in book.accounts)
-        info(a['name'], money(rupiah(a['currentBalance']))),
+        info(a['name'], money(reportCents(a['currentBalance']))),
       if (!hidden && pending.isEmpty)
         Row(
           children: [
@@ -1110,7 +1112,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
                 constraints: const BoxConstraints(maxWidth: 124),
                 child: figure(
                   money(
-                    rupiah(row['amount']) *
+                    reportCents(row['amount']) *
                         (row['transactionType'] == 'expense' ? -1 : 1),
                   ),
                   14,

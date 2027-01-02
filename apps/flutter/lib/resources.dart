@@ -45,15 +45,17 @@ extension _Resources on _ServerPageState {
       final data = await api.request(pathForList);
       if (!mounted || !active(generation)) return;
       final items = rowsOf(data is Json ? data['data'] : data).where(
-        (row) => kind == _Family.debts
-            ? book.ownsLoan(row)
-            : kind == _Family.goals
-            ? row['currencyCode'] == 'IDR'
-            : kind != _Family.bills ||
-                  (row['userId'] == api.owner.actor &&
-                      row['isActive'] is bool &&
-                      (row['expectedAmount'] == null ||
-                          row['expectedCurrencyCode'] == 'IDR')),
+        (row) => switch (kind) {
+          _Family.debts => book.ownsLoan(row),
+          _Family.goals => row['currencyCode'] == 'IDR',
+          _Family.vehicles => ownsInventoryItem(row),
+          _Family.bills =>
+            row['userId'] == api.owner.actor &&
+                row['isActive'] is bool &&
+                (row['expectedAmount'] == null ||
+                    row['expectedCurrencyCode'] == 'IDR'),
+          _ => true,
+        },
       );
       final selected = await sheet<Json>(
         context,
@@ -70,7 +72,7 @@ extension _Resources on _ServerPageState {
                 contentPadding: EdgeInsets.zero,
                 title: txt(switch (kind) {
                   _Family.categories => _category(row),
-                  _Family.vehicles => '${row['make']} ${row['model']}',
+                  _Family.vehicles => row['account']['name'],
                   _Family.trash =>
                     row['transactions'][0]['note'] ?? 'Transaksi',
                   _ => row['name'],
@@ -85,7 +87,7 @@ extension _Resources on _ServerPageState {
                         null => '—',
                       }} dari ${reportRupiah(reportCents(row['targetAmount']))}',
                     _Family.vehicles =>
-                      '${row['year']} · ${row['currentMileage'] ?? 0} km',
+                      '${row['make']} ${row['model']} · ${reportRupiah(reportCents(row['account']['currentBalance']))}',
                     _Family.trash =>
                       'Kedaluwarsa ${dayOf(DateTime.parse(row['expiresAt']))}',
                     _Family.budgets => 'Mulai ${row['anchorDate']}',
@@ -122,25 +124,18 @@ extension _Resources on _ServerPageState {
           await positions(path, selected);
         case _Family.budgets:
           await budgetLines(selected['id']);
-        case _Family.categories || _Family.tags || _Family.vehicles:
-          final car = kind == _Family.vehicles;
+        case _Family.vehicles:
+          await showInventoryItem(path, generation);
+        case _Family.categories || _Family.tags:
           final edit = await _form(context, kind.title, {
-            'value': _Field(
-              car ? 'Odometer (km)' : 'Nama',
-              numeric: car,
-              initial: car
-                  ? '${selected['currentMileage'] ?? 0}'
-                  : selected['name'],
-            ),
+            'value': _Field('Nama', initial: selected['name']),
           }, submit: 'Simpan perubahan');
           if (edit != null) {
             await run(() async {
               await api.request(
                 path,
-                method: car ? 'PATCH' : 'PUT',
-                body: car
-                    ? {'currentMileage': int.parse(edit['value']!)}
-                    : {'name': edit['value']},
+                method: 'PUT',
+                body: {'name': edit['value']},
               );
             });
           }
@@ -191,7 +186,17 @@ extension _Resources on _ServerPageState {
         'year': _Field('Tahun', numeric: true, initial: '${book.now.year}'),
         'type': const _Field(
           'Jenis',
-          choices: {'motorcycle': 'Motor', 'car': 'Mobil'},
+          choices: {
+            'motorcycle': 'Motor',
+            'sedan': 'Mobil sedan',
+            'suv': 'SUV',
+            'pickup': 'Pikap',
+            'angkot': 'Angkot',
+            'bicycle': 'Sepeda',
+            'boat': 'Perahu',
+            'heavyEquipment': 'Alat berat',
+            'other': 'Kendaraan lain',
+          },
         ),
       },
       if (kind == _Family.bills) ...{
@@ -269,7 +274,12 @@ extension _Resources on _ServerPageState {
           'make': v['make'],
           'model': v['model'],
           'year': int.parse(v['year']!),
-          'vehicleClass': v['type'],
+          'vehicleType': v['type'],
+          'vehicleClass': switch (v['type']) {
+            'motorcycle' || 'sedan' || 'suv' => v['type'],
+            'pickup' => 'truck',
+            _ => 'other',
+          },
           'purchasePrice': amount,
           'purchaseDate': date,
         },

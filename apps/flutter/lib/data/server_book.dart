@@ -1,6 +1,7 @@
 import 'package:uuid/uuid.dart';
 
 import '../book.dart';
+import 'report_money.dart';
 import 'reviewed.dart';
 import 'session.dart';
 
@@ -47,7 +48,11 @@ class ServerBook {
         )
         .toList();
     for (final a in accounts) {
-      rupiah(a['currentBalance']);
+      if (a['accountCategory'] == 'vehicle') {
+        reportCents(a['currentBalance']);
+      } else {
+        rupiah(a['currentBalance']);
+      }
     }
     final zone = zones.indexOf((results[3] as Json)['timezone'] ?? 'WIB');
     if (zone < 0) throw const Refusal(422);
@@ -88,9 +93,10 @@ class ServerBook {
       )
       .toList();
   DateTime get now => localTime(DateTime.now(), zone);
-  int get total => accounts
+  num get total => totalCents / 100;
+  int get totalCents => accounts
       .where((a) => a['excludeFromStats'] != true)
-      .fold(0, (v, a) => v + rupiah(a['currentBalance']));
+      .fold(0, (v, a) => v + reportCents(a['currentBalance']));
   Json account(String id) => accounts.singleWhere((a) => a['id'] == id);
   Map<String, String> _journalFilters({
     required String search,
@@ -381,7 +387,9 @@ String journalCsv(
         ? (amount.contains('.')
               ? amount.replaceFirst(RegExp(r'\.?0+$'), '')
               : amount)
-        : '${rupiah(amount)}';
+        : (reportCents(amount) / 100)
+              .toStringAsFixed(2)
+              .replaceFirst(RegExp(r'\.?0+$'), '');
     final sign = row['transactionType'] == 'expense' ? '-' : '';
     output.add(
       [

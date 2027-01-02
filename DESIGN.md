@@ -1,5 +1,9 @@
 # LAJUR. · Keputusan desain Yasman
 
+## Draf Flutter · nilai inventaris kendaraan
+
+Rincian menempatkan nilai tercatat di atas harga beli dan odometer. Riwayat meratakan selisih di kanan dengan tanggal buku pada setiap baris. Tinjauan menampilkan nilai saat ini, nilai baru dan selisih sebelum tombol simpan. Lihat [320 dp](docs/review-flutter-indonesia/inventaris/320-tinjau-nilai.png) dan [393 dp](docs/review-flutter-indonesia/inventaris/393-riwayat-nilai.png).
+
 ## Draf Flutter · riwayat kemajuan target tabungan
 
 Saldo teralokasi saat ini menjadi angka utama. Target dan sisa rata kanan, diikuti saldo akhir bulan dari yang terbaru serta perubahan dari akhir bulan sebelumnya. Lihat [320 dp](docs/review-flutter-indonesia/target/320-riwayat-target.png) dan [393 dp](docs/review-flutter-indonesia/target/393-riwayat-target.png).

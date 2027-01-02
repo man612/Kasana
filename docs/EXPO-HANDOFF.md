@@ -2,6 +2,16 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · nilai inventaris kendaraan
+
+Lanjutan dari [e680159e](https://github.com/man612/Kasana/commit/e680159e63b136561b5fbe30d493309bab86ea8f). **Rencana, aset dan pengaturan → Kendaraan** menampilkan nilai tercatat, harga dan tanggal beli, odometer, serta riwayat penyesuaian di zona buku. Formulir mendukung kendaraan bermotor, sepeda, perahu dan alat berat. Tinjauan perubahan nilai membandingkan nilai saat ini, nilai baru dan selisih. Server memeriksa versi dan nilai sebelum mencatat penyesuaian di jurnal kendaraan. Nominal di buku, jurnal dan ekspor menyimpan presisi sen.
+
+[Tinjauan 320 dp](review-flutter-indonesia/inventaris/320-tinjau-nilai.png) dan [393 dp](review-flutter-indonesia/inventaris/393-tinjau-nilai.png). [Riwayat 320 dp](review-flutter-indonesia/inventaris/320-riwayat-nilai.png) dan [393 dp](review-flutter-indonesia/inventaris/393-riwayat-nilai.png). Pengisian nilai baru memakai rupiah utuh dan tanggal saat simpan. Riwayat menampilkan penyesuaian tercatat dari maksimal 30 baris transfer kendaraan terbaru.
+
+Analisis, 150 tes Flutter host, typecheck, lint backend terkait dan 6 skenario API sintetis lulus. Uji API memeriksa presisi selisih Rp500,75, buku kas tetap Rp50.000, konflik tinjauan setelah perubahan dari sesi kedua dan isolasi pemilik. Uji widget memeriksa batal, simpan, riwayat dan pembaruan odometer ke 0 km.
+
+Berikutnya, lanjutkan koreksi jadwal kompleks. Inventaris barang di luar katalog kendaraan masih memerlukan kontrak penyimpanan. Tunda uji HP sesuai mandat fase fungsi.
+
 ## Flutter · riwayat kemajuan target tabungan
 
 Lanjutan dari [64a9497d](https://github.com/man612/Kasana/commit/64a9497d10e319146d8b3c3787f4cd8412c9027c). Di **Rencana, aset dan pengaturan → Target tabungan**, pilih target IDR untuk membuka saldo teralokasi saat ini, sisa target dan perubahan antarsaldo akhir bulan sampai sen. Riwayat memakai tanggal laporan server serta pembagian rekening yang berlaku sekarang. Periode sebelum semua rekening punya data dan bulan berjalan dikecualikan. Lembar riwayat bersifat baca-saja.

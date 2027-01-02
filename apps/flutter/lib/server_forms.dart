@@ -5,7 +5,7 @@ class _Field {
   final DateTime? calendar;
   final String? Function(String)? validate;
   final Map<String, String>? choices;
-  final bool numeric, optional, multiline;
+  final bool numeric, optional, multiline, allowZero;
   const _Field(
     this.label, {
     this.initial = '',
@@ -13,6 +13,7 @@ class _Field {
     this.validate,
     this.choices,
     this.numeric = false,
+    this.allowZero = false,
     this.optional = false,
     this.multiline = false,
   });
@@ -110,7 +111,9 @@ Future<Map<String, String>?> _form(
                         !f.optional &&
                             (v == null ||
                                 v.trim().isEmpty ||
-                                (f.numeric && int.tryParse(v) == 0))
+                                (f.numeric &&
+                                    !f.allowZero &&
+                                    int.tryParse(v) == 0))
                         ? 'Periksa ${f.label.toLowerCase()}'
                         : f.validate?.call(v?.trim() ?? ''),
                     onChanged: (v) => values[id] = v.trim(),
@@ -521,7 +524,7 @@ extension _Transactions on _ServerPageState {
       context,
       'Detail transaksi',
       (c) => [
-        figure(rp(rupiah(row['amount'])), 24),
+        figure(reportRupiah(reportCents(row['amount'])), 24),
         info('Rekening', sources[source] ?? 'Rekening terkait'),
         info('Catatan', row['note'] ?? '—'),
         info(

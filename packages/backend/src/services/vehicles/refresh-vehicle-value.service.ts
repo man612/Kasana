@@ -97,7 +97,8 @@ const refreshVehicleValueIfStaleImpl = async ({
     refBalance: newRefValue,
   });
 
-  await vehicle.update({ valueLastComputedAt: now });
+  // A cache refresh must leave the version used by valuation reviews intact.
+  await vehicle.update({ valueLastComputedAt: now }, { silent: true });
 
   return { value: newValue, refValue: newRefValue, refreshed: true };
 };

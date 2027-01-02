@@ -29,6 +29,42 @@ class _Fixture implements HttpClientAdapter {
   bool budgetGroupDraft = false;
   Json? budgetGroup;
   bool wealthReport = false;
+  int? vehicleCents;
+  int? mileage = 12520;
+  int valuationWrites = 0;
+  Json get vehicleAccount => {
+    'id': 'car',
+    'userId': 1,
+    'status': 'active',
+    'currencyCode': 'IDR',
+    'type': 'system',
+    'accountCategory': 'vehicle',
+    'name': 'Mobil uji',
+    'currentBalance': vehicleCents! / 100,
+  };
+  Json get vehicle => {
+    'id': 'vehicle',
+    'accountId': 'car',
+    'userId': 1,
+    'make': 'Merek uji',
+    'model': 'Sedan',
+    'purchasePrice': 15000,
+    'purchaseDate': '2026-04-01',
+    'currentMileage': mileage,
+    'depreciationPreset': 'manual',
+    'updatedAt': 'rev$valuationWrites',
+    'account': vehicleAccount,
+  };
+  Json get vehicleChange => {
+    ...row,
+    'id': 'change',
+    'accountId': 'car',
+    'note': 'Penyesuaian nilai kendaraan',
+    'time': '2027-01-03T15:10:00Z',
+    'isBalanceAdjustment': true,
+    'transferNature': 'transfer_out_wallet',
+    'amount': 500.25,
+  };
   int? ventureValuation;
   int? ventureFee;
   bool csvImport = false;
@@ -167,7 +203,36 @@ class _Fixture implements HttpClientAdapter {
               'name': id == 1 ? 'Tunai' : 'Rahasia',
               'currentBalance': balance,
             },
+          if (vehicleCents != null) vehicleAccount,
         ];
+      case '/vehicles':
+        result = [
+          vehicle,
+          {
+            ...vehicle,
+            'userId': 2,
+            'account': {
+              ...vehicleAccount,
+              'userId': 2,
+              'name': 'Kendaraan lain',
+            },
+          },
+        ];
+      case '/vehicles/vehicle':
+        if (options.method == 'PATCH') {
+          expectSync(options.data, {'currentMileage': 0});
+          mileage = 0;
+        }
+        result = vehicle;
+      case '/accounts/car/balance-adjustment':
+        expectSync(options.data, {
+          'targetBalance': 11900,
+          'note': 'Penyesuaian nilai kendaraan',
+          'review': {'balance': 12400.25, 'version': 'rev0'},
+        });
+        valuationWrites++;
+        vehicleCents = 1190000;
+        result = {'transaction': vehicleChange};
       case '/goals':
         result = [
           {
@@ -730,6 +795,14 @@ class _Fixture implements HttpClientAdapter {
         payeeAlias = null;
         return ResponseBody.fromString('', 204);
       case '/transactions':
+        if (options.uri.queryParameters['accountIds'] == 'car') {
+          expectSync(
+            options.uri.queryParameters['transferNatures'],
+            'transfer_out_wallet',
+          );
+          result = [if (valuationWrites > 0) vehicleChange];
+          break;
+        }
         if (options.uri.queryParameters['payeeIds'] == 'payee-detail') {
           result = [
             {...row, 'note': 'Roti uji', 'payeeId': 'payee-detail'},
@@ -807,6 +880,7 @@ class _Fixture implements HttpClientAdapter {
           break;
         }
         result = [
+          if (valuationWrites > 0) vehicleChange,
           if (includeRows) ...[
             row,
             if (rule != null) {...row, 'id': 'second', 'note': 'Air'},
@@ -2135,6 +2209,69 @@ void main() {
         await choose('Simpan berkas CSV');
         expect(attempts, 2);
         expect(find.text('Berkas CSV disimpan.'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+      testWidgets('Tinjau nilai inventaris kendaraan di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()..vehicleCents = 1240025;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        final shot = GlobalKey();
+        await t.pumpWidget(page(shot, ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final widget = find.text(label).last;
+          await t.ensureVisible(widget);
+          await t.pumpAndSettle();
+          await t.tap(widget);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> openVehicle() async {
+          await choose('Rencana, aset dan pengaturan');
+          await choose('Kendaraan');
+          expect(find.text('Kendaraan lain'), findsNothing);
+          await choose('Mobil uji');
+        }
+
+        Future<void> reviewValue() async {
+          await openVehicle();
+          await choose('Ubah nilai');
+          await t.enterText(
+            find.byKey(const ValueKey('remote-value')),
+            '11900',
+          );
+          await choose('Periksa');
+        }
+
+        await choose('Masuk');
+        await reviewValue();
+        expect(find.text('Tinjau perubahan nilai'), findsOneWidget);
+        expect(find.text('−Rp500,25'), findsOneWidget);
+        expect(fixture.valuationWrites, 0);
+        await capture(t, shot, width, 'tinjau-nilai');
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        expect(fixture.valuationWrites, 0);
+        await reviewValue();
+        await choose('Simpan perubahan nilai');
+        expect(fixture.valuationWrites, 1);
+        expect(find.text('Rp61.900'), findsOneWidget);
+        await openVehicle();
+        expect(find.text('Rp11.900'), findsWidgets);
+        expect(find.text('4 Jan 2027'), findsOneWidget);
+        await capture(t, shot, width, 'riwayat-nilai');
+        await choose('Ubah odometer');
+        await t.enterText(find.byKey(const ValueKey('remote-km')), '0');
+        await choose('Simpan odometer');
+        expect(fixture.mileage, 0);
+        expect(fixture.valuationWrites, 1);
         expect(t.takeException(), isNull);
       });
       testWidgets('Riwayat target tabungan di $width dp', (t) async {

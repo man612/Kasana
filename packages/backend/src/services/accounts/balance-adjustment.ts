@@ -1,5 +1,6 @@
 import {
   ACCOUNT_CATEGORIES,
+  ACCOUNT_STATUSES,
   ACCOUNT_TYPES,
   PAYMENT_TYPES,
   TRANSACTION_TRANSFER_NATURE,
@@ -7,7 +8,7 @@ import {
 } from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { t } from '@i18n/index';
-import { NotFoundError, ValidationError } from '@js/errors';
+import { ConflictError, NotFoundError, ValidationError } from '@js/errors';
 import { getAccountById } from '@models/accounts.model';
 import Accounts from '@models/accounts.model';
 import type Transactions from '@models/transactions.model';
@@ -27,6 +28,7 @@ interface AdjustAccountBalanceParams {
   note?: string;
   /** Effective date of the adjustment. Defaults to now when omitted — pass a past date to backdate. */
   time?: Date;
+  review?: { balance: Money; version: string };
 }
 
 interface AdjustAccountBalanceResult {
@@ -77,6 +79,7 @@ export const adjustAccountBalance = withTransaction(
     targetBalance,
     note,
     time,
+    review,
   }: AdjustAccountBalanceParams): Promise<AdjustAccountBalanceResult> => {
     const account = await getAccountById({ id: accountId, userId });
 
@@ -97,7 +100,6 @@ export const adjustAccountBalance = withTransaction(
       });
     }
 
-    const effectiveTime = time ?? new Date();
     const vehicleAccount =
       account.accountCategory === ACCOUNT_CATEGORIES.vehicle
         ? await Accounts.findByPk(accountId, { lock: true })
@@ -105,9 +107,32 @@ export const adjustAccountBalance = withTransaction(
     const previousBalance = vehicleAccount?.currentBalance ?? account.currentBalance;
     const vehicle =
       account.accountCategory === ACCOUNT_CATEGORIES.vehicle ? await Vehicles.findOne({ where: { accountId } }) : null;
-    const effectiveBalance = vehicle?.valuationRevisions?.length
-      ? computeFromAnchor(await getVehicleValuationAnchor({ vehicle, asOf: effectiveTime }), effectiveTime)
-      : previousBalance;
+    const effectiveTime = time ?? new Date();
+    if (review) {
+      if (
+        !vehicle ||
+        !vehicleAccount ||
+        time ||
+        vehicle.userId !== userId ||
+        vehicleAccount.userId !== userId ||
+        vehicleAccount.status !== ACCOUNT_STATUSES.active ||
+        vehicleAccount.currencyCode !== 'IDR' ||
+        targetBalance.toNumber() > 1e13 ||
+        !targetBalance.equals(Money.fromCents(targetBalance.toCents()))
+      ) {
+        throw new ConflictError({ message: 'Vehicle is unavailable for the reviewed valuation.' });
+      }
+      if (vehicle.updatedAt.toISOString() !== review.version || !previousBalance.equals(review.balance)) {
+        throw new ConflictError({ message: 'Vehicle value changed. Review the current value again.' });
+      }
+    }
+    const effectiveBalance =
+      vehicle && (review || vehicle.valuationRevisions?.length)
+        ? computeFromAnchor(await getVehicleValuationAnchor({ vehicle, asOf: effectiveTime }), effectiveTime)
+        : previousBalance;
+    if (review && !effectiveBalance.equals(review.balance)) {
+      throw new ConflictError({ message: 'Vehicle value changed. Review the current value again.' });
+    }
     const diff = targetBalance.subtract(effectiveBalance);
 
     if (diff.isZero()) {

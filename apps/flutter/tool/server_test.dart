@@ -43,6 +43,98 @@ class Loopback implements HttpClientAdapter {
 }
 
 void main() {
+  test(
+    'Valuasi inventaris memeriksa versi dan mencatat selisih persis',
+    () async {
+      const uuid = Uuid();
+      ServerSession open() {
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: Loopback(),
+        );
+        addTearDown(api.close);
+        return api;
+      }
+
+      final api = open(), peer = open(), outsider = open();
+      final email = '${uuid.v4()}@example.test', password = uuid.v4();
+      await api.login(email, password, name: 'Inventaris uji');
+      await peer.login(email, password);
+      await outsider.login(
+        '${uuid.v4()}@example.test',
+        uuid.v4(),
+        name: 'Buku lain',
+      );
+      final cash = await api.exchange(
+        '/accounts',
+        body: {
+          'name': 'Kas',
+          'initialBalance': 50000,
+          'currencyCode': 'IDR',
+          'accountCategory': 'cash',
+        },
+      );
+      final vehicle = await api.exchange(
+        '/vehicles',
+        body: {
+          'name': 'Mobil uji',
+          'make': 'Merek uji',
+          'model': 'Sedan',
+          'year': 2026,
+          'vehicleType': 'sedan',
+          'vehicleClass': 'sedan',
+          'currencyCode': 'IDR',
+          'purchasePrice': 12500.75,
+          'purchaseDate': '2026-04-01',
+          'depreciationPreset': 'manual',
+        },
+      );
+      final id = vehicle['accountId'];
+      final detail = '/vehicles/${vehicle['id']}',
+          adjust = '/accounts/$id/balance-adjustment';
+      final before = await api.exchange(detail);
+      expect((await api.exchange(detail))['updatedAt'], before['updatedAt']);
+      final review = {
+        'targetBalance': 12000,
+        'review': {'balance': 12500.75, 'version': before['updatedAt']},
+      };
+      expect((await ServerBook.load(api)).totalCents, 6250075);
+      final result = await api.exchange(adjust, body: review);
+      expect(result['transaction']['isBalanceAdjustment'], true);
+      expect(result['transaction']['amount'], 500.75);
+      expect(result['newBalance'], 12000);
+      final book = await ServerBook.load(api);
+      expect(book.account(cash['id'])['currentBalance'], 50000);
+      expect(book.totalCents, 6200000);
+      final changes = (await book.journal(bank: id))
+          .where((row) => row['isBalanceAdjustment'] == true);
+      expect(changes.single['id'], result['transaction']['id']);
+      expect(
+        journalCsv(changes.toList(), book.zone, {
+          id: 'Mobil uji',
+        }, notes: false),
+        contains(';-500.75'),
+      );
+
+      final conflict = throwsA(
+        isA<Refusal>().having((e) => e.status, 'status', 409),
+      );
+      await expectLater(peer.exchange(adjust, body: review), conflict);
+      // The original review remains stale after another authorized write restores the same amount.
+      await peer.exchange(adjust, body: {'targetBalance': 12500.75});
+      await expectLater(api.exchange(adjust, body: review), conflict);
+      final restored = await api.exchange(detail);
+      expect(restored['account']['currentBalance'], 12500.75);
+      expect(restored['updatedAt'], isNot(before['updatedAt']));
+      final unowned = throwsA(
+        isA<Refusal>().having((e) => e.status, 'status', 404),
+      );
+      await expectLater(outsider.exchange(detail), unowned);
+      await expectLater(outsider.exchange(adjust, body: review), unowned);
+    },
+  );
+
   test('Riwayat target memakai alokasi aktif dan akses pemilik', () async {
     const uuid = Uuid();
     Future<ServerSession> open() async {
