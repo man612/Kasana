@@ -29,6 +29,8 @@ import GoalShareChangesModel from './goal-share-changes.model';
 import GoalsModel from './goals.model';
 import ImportBatchAccountEffectsModel from './import-batch-account-effects.model';
 import ImportBatchesModel from './import-batches.model';
+import InventoryItemsModel from './inventory-item.model';
+import InventoryValuationsModel from './inventory-valuation.model';
 import HoldingsModel from './investments/holdings.model';
 import InvestmentTransactionModel from './investments/investment-transaction.model';
 import PortfolioBalancesModel from './investments/portfolio-balances.model';
@@ -177,6 +179,8 @@ const models = [
   GoalsModel,
   GoalAccountsModel,
   GoalShareChangesModel,
+  InventoryItemsModel,
+  InventoryValuationsModel,
 ];
 
 const sequelize = new Sequelize({

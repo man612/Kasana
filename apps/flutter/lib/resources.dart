@@ -6,6 +6,7 @@ enum _Family {
   goals('Target tabungan', '/goals'),
   investments('Portofolio', '/investments/portfolios'),
   vehicles('Kendaraan', '/vehicles'),
+  inventory('Inventaris barang', '/inventory'),
   cashFlow('Perbandingan arus kas', '/stats/cash-flow'),
   contributions('Kontribusi investasi', '/stats/investment-contributions'),
   wealth('Kekayaan bersih', '/stats/net-worth-history'),
@@ -38,6 +39,7 @@ extension _Resources on _ServerPageState {
       if (kind == _Family.wealth) return await showWealth();
       if (kind == _Family.cashFlow) return await showCashComparison();
       if (kind == _Family.contributions) return await showContributions();
+      if (kind == _Family.inventory) return await showInventory();
       final pathForList = switch (kind) {
         _Family.bills => '${kind.path}?sortBy=dueDate',
         _ => kind.path,

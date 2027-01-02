@@ -35,6 +35,7 @@ import msMoneyImportRoutes from './routes/import-export/ms-money.route';
 import ofxImportRoutes from './routes/import-export/ofx.route';
 import statementParserRoutes from './routes/import-export/text-source.route';
 import ynabImportRoutes from './routes/import-export/ynab.route';
+import inventoryRoutes from './routes/inventory.route';
 import investmentsRoutes from './routes/investments.route';
 import landingRoutes from './routes/landing.route';
 import loansRoutes from './routes/loans.route';
@@ -209,6 +210,7 @@ export function setupRoutes(app: Express) {
   app.use(`${API_PREFIX}/trackers`, trackersRoutes);
   app.use(`${API_PREFIX}/budget-plans`, budgetPlansRoutes);
   app.use(`${API_PREFIX}/goals`, goalsRoutes);
+  app.use(`${API_PREFIX}/inventory`, inventoryRoutes);
   app.use(`${API_PREFIX}/subscriptions`, subscriptionsRoutes);
   app.use(`${API_PREFIX}/tags`, tagsRoutes);
   app.use(`${API_PREFIX}/tag-reminders`, tagRemindersRoutes);

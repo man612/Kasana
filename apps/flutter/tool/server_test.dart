@@ -43,6 +43,114 @@ class Loopback implements HttpClientAdapter {
 }
 
 void main() {
+  test(
+    'Inventaris pribadi IDR dengan penilaian dan pengulangan aman',
+    () async {
+      const uuid = Uuid();
+      ServerSession open() {
+        final session = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: Loopback(),
+        );
+        addTearDown(session.close);
+        return session;
+      }
+
+      final api = open(), peer = open(), outsider = open();
+      final email = '${uuid.v4()}@example.test', password = uuid.v4();
+      await api.login(email, password, name: 'Inventaris barang');
+      await peer.login(email, password);
+      await outsider.login(
+        '${uuid.v4()}@example.test',
+        uuid.v4(),
+        name: 'Terpisah',
+      );
+      await api.exchange(
+        '/accounts',
+        body: {
+          'name': 'Kas',
+          'initialBalance': 35000,
+          'currencyCode': 'IDR',
+          'accountCategory': 'cash',
+        },
+      );
+      final id = uuid.v4();
+      final draft = {
+        'id': id,
+        'name': 'Kamera',
+        'purchaseDate': '2026-12-15',
+        'purchasePrice': 125000.75,
+      };
+      final item = await api.exchange('/inventory', body: draft);
+      expect(item['id'], id);
+      expect(item['name'], 'Kamera');
+      expect(item['purchaseDate'], '2026-12-15');
+      expect(item['purchasePrice'], 125000.75);
+      expect(await peer.exchange('/inventory', body: draft), item);
+      expect(item['currencyCode'], 'IDR');
+      final endpoint = '/inventory/$id';
+      final update = {
+        'command': uuid.v4(),
+        'revision': item['revision'],
+        'before': item['value'],
+        'value': 98000.25,
+      };
+      final changed = await api.request(
+        '$endpoint/value',
+        method: 'PATCH',
+        body: update,
+      );
+      expect(
+        await peer.request('$endpoint/value', method: 'PATCH', body: update),
+        changed,
+      );
+      Matcher status(int code) => throwsA(
+        isA<Refusal>().having((error) => error.status, 'status', code),
+      );
+      await expectLater(
+        peer.request(
+          '$endpoint/value',
+          method: 'PATCH',
+          body: {...update, 'command': uuid.v4()},
+        ),
+        status(409),
+      );
+      await expectLater(
+        peer.request(
+          '$endpoint/value',
+          method: 'PATCH',
+          body: {...update, 'value': 0},
+        ),
+        status(409),
+      );
+      await expectLater(outsider.exchange(endpoint), status(404));
+      await expectLater(
+        outsider.request('$endpoint/value', method: 'PATCH', body: update),
+        status(404),
+      );
+      expect((await outsider.exchange('/inventory'))['items'], isEmpty);
+      final details = await api.exchange(endpoint);
+      expect(details['item']['purchasePrice'], 125000.75);
+      expect(details['item']['value'], 98000.25);
+      expect(rowsOf(details['history']).single['after'], 98000.25);
+      final lower = {
+        'command': uuid.v4(),
+        'revision': details['item']['revision'],
+        'before': 98000.25,
+        'value': 0,
+      };
+      await api.request('$endpoint/value', method: 'PATCH', body: lower);
+      final finished = await api.exchange(endpoint);
+      expect(finished['item']['value'], 0);
+      expect(rowsOf(finished['history']).map((change) => change['after']), [
+        0,
+        98000.25,
+      ]);
+      expect((await ServerBook.load(api)).total, 35000);
+    },
+  );
+
   test('Saldo awal dan mutasi bersih rekening pribadi IDR', () async {
     const uuid = Uuid();
     ServerSession open() {

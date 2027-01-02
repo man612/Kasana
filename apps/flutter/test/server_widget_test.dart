@@ -95,6 +95,10 @@ class _Fixture implements HttpClientAdapter {
   bool comparisonArchived = false;
   bool goalAllocation = false;
   int goalWrites = 0;
+  Json? inventoryItem;
+  Json? inventoryValuation;
+  Json? inventoryValueBody;
+  int inventoryValueAttempts = 0;
   int lookups = 0;
   int checks = 0;
   List<Json>? Function(List<String>)? batch;
@@ -228,6 +232,54 @@ class _Fixture implements HttpClientAdapter {
           'initialBalance': 51000.25,
           'currentBalance': balance,
         };
+      case '/inventory':
+        if (options.method == 'POST') {
+          final body = options.data as Json;
+          expectSync(body['name'], 'Kamera');
+          expectSync(body['purchaseDate'], '2026-12-15');
+          expectSync(body['purchasePrice'], 125000.75);
+          inventoryItem = {
+            ...body,
+            'currencyCode': 'IDR',
+            'value': body['purchasePrice'],
+            'revision': body['id'],
+          };
+          result = inventoryItem;
+          break;
+        }
+        result = {
+          'items': [if (inventoryItem != null) inventoryItem],
+          'next': null,
+        };
+      case final route when route == '/inventory/${inventoryItem?['id']}':
+        expectSync(options.method, 'GET');
+        result = {
+          'item': inventoryItem,
+          'history': [if (inventoryValuation != null) inventoryValuation],
+          'next': null,
+        };
+      case final route when route == '/inventory/${inventoryItem?['id']}/value':
+        expectSync(options.method, 'PATCH');
+        final body = options.data as Json;
+        inventoryValueAttempts++;
+        if (inventoryValueBody case final first?) {
+          expectSync(body, first);
+        } else {
+          expectSync(body['revision'], inventoryItem!['revision']);
+          expectSync(body['before'], 125000.75);
+          expectSync(body['value'], 98000.25);
+          inventoryValueBody = Map.of(body);
+          inventoryItem!['value'] = body['value'];
+          inventoryItem!['revision'] = body['command'];
+          inventoryValuation = {
+            'id': body['command'],
+            'before': body['before'],
+            'after': body['value'],
+            'changedAt': stamp,
+          };
+          return ResponseBody.fromString('{}', 503);
+        }
+        result = inventoryValuation;
       case '/vehicles':
         result = [
           vehicle,
@@ -2596,6 +2648,65 @@ void main() {
         expect(find.text('25% → 30,25%'), findsOneWidget);
         await choose('Lebih baru');
         expect(find.text('30,25% → 45%'), findsOneWidget);
+      });
+      testWidgets('Inventaris barang di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture();
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> openInventory() async {
+          await choose('Rencana, aset dan pengaturan');
+          await choose('Inventaris barang');
+        }
+
+        await choose('Masuk');
+        await openInventory();
+        await choose('Tambah barang');
+        await t.enterText(find.byKey(const ValueKey('remote-name')), 'Kamera');
+        await t.enterText(
+          find.byKey(const ValueKey('remote-date')),
+          '2026-12-15',
+        );
+        await t.enterText(
+          find.byKey(const ValueKey('remote-price')),
+          '125000,75',
+        );
+        await choose('Periksa');
+        expect(find.text('Rp125.000,75'), findsNWidgets(2));
+        expect(fixture.inventoryItem, isNull);
+        await choose('Simpan');
+        await openInventory();
+        await choose('Kamera');
+        await choose('Ubah nilai barang');
+        await t.enterText(
+          find.byKey(const ValueKey('remote-value')),
+          '98000,25',
+        );
+        await choose('Periksa');
+        expect(find.text('−Rp27.000,50'), findsOneWidget);
+        expect(fixture.inventoryValueAttempts, 0);
+        await choose('Simpan');
+        expect(fixture.inventoryValueAttempts, 2);
+        expect(fixture.balance, 50000);
+        await openInventory();
+        await choose('Kamera');
+        expect(find.text('Rp125.000,75 → Rp98.000,25'), findsOneWidget);
       });
       testWidgets('Riwayat target tabungan di $width dp', (t) async {
         t.view.devicePixelRatio = 1;

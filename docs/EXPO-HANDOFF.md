@@ -2,6 +2,14 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · inventaris barang
+
+Di **Rencana, aset dan pengaturan → Inventaris barang**, catat nama, harga beli IDR dan tanggal beli. Rincian menampilkan nilai tercatat serta riwayat penyesuaian menurut zona buku. Tinjauan memerinci nilai sebelumnya, nilai baru dan selisih. Inventaris menyimpan nilai hingga sen dan menerima nilai nol. Pengaitan ke laporan kekayaan masih terbuka.
+
+Migrasi, analisis Flutter, uji widget 320 dan 393 dp, typecheck dan lint modul lulus. Uji sintetis memeriksa tanggal kalender setelah pembuatan, pengulangan UUID, konflik sesi kedua, penolakan pengguna lain, nilai awal Rp125.000,75, nilai Rp98.000,25 dan saldo kas tetap Rp35.000. Uji widget memulihkan perubahan setelah respons 503 dengan UUID yang sama. Berikutnya, lanjutkan kontrak batas total lintas buku.
+
+[CI riwayat pembagian target](https://github.com/man612/Kasana/actions/runs/53335573152) meluluskan build ARM64 dan tanda tangan debug. Cloud menolak unduhan artefak sehingga pemeriksaan checksum unduhan masih terbuka.
+
 ## Flutter · riwayat perubahan pembagian target
 
 **Target tabungan → Riwayat pembagian** menampilkan waktu dalam zona buku dan perubahan persentase per rekening. Nama rekening disimpan saat perubahan disetujui. Riwayat dimulai dari penyuntingan Flutter yang ditinjau dan ditulis dalam transaksi yang sama dengan pembagiannya. Halaman lanjutan membaca perubahan yang lebih lama.
