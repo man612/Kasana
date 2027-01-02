@@ -31,6 +31,7 @@ class _Fixture implements HttpClientAdapter {
   int? ventureFee;
   bool csvImport = false;
   bool duplicatePair = false;
+  String? payeeAlias;
   List<Json>? imported;
   final caps = [450000, 150000, 225000];
   int writes = 0;
@@ -603,7 +604,53 @@ class _Fixture implements HttpClientAdapter {
           'userId': 1,
           'periods': [paid],
         };
+      case '/payees':
+        result = [
+          {
+            'id': 'payee-detail',
+            'userId': 1,
+            'name': 'Koperasi uji',
+            'stats': {'transactionCount': 1},
+          },
+        ];
+      case '/payees/payee-detail':
+        result = {
+          'id': 'payee-detail',
+          'userId': 1,
+          'name': 'Koperasi uji',
+          'stats': {'transactionCount': 1, 'netFlowRef': -1200.25},
+          'aliases': [
+            {
+              'id': 'canonical',
+              'payeeId': 'payee-detail',
+              'rawName': 'Koperasi uji',
+              'isCanonical': true,
+            },
+            if (payeeAlias != null)
+              {
+                'id': 'alias',
+                'payeeId': 'payee-detail',
+                'rawName': payeeAlias,
+                'isCanonical': false,
+              },
+          ],
+        };
+      case '/payees/payee-detail/aliases':
+        expectSync(options.method, 'POST');
+        expectSync(options.data, {'rawName': 'Kios sekolah'});
+        payeeAlias = 'Kios sekolah';
+        result = {};
+      case '/payees/payee-detail/aliases/alias':
+        expectSync(options.method, 'DELETE');
+        payeeAlias = null;
+        return ResponseBody.fromString('', 204);
       case '/transactions':
+        if (options.uri.queryParameters['payeeIds'] == 'payee-detail') {
+          result = [
+            {...row, 'note': 'Roti uji', 'payeeId': 'payee-detail'},
+          ];
+          break;
+        }
         if (duplicatePair) {
           final query = options.uri.queryParameters;
           if (query['amountGte'] != null) {
@@ -1440,6 +1487,58 @@ void main() {
       expect(t.takeException(), isNull);
     });
     for (final width in [320, 393]) {
+      testWidgets('Rincian penerima dan alias di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture();
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> detail() async {
+          await choose('Rencana, aset dan pengaturan');
+          await choose('Penerima');
+          await choose('Koperasi uji');
+        }
+
+        await choose('Masuk');
+        await detail();
+        expect(find.text('−Rp1.200,25'), findsOneWidget);
+        await choose('Lihat transaksi');
+        expect(find.text('Roti uji'), findsOneWidget);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        await detail();
+        await choose('Tambah alias');
+        await t.enterText(
+          find.byKey(const ValueKey('remote-rawName')),
+          'Kios sekolah',
+        );
+        await choose('Periksa');
+        expect(fixture.payeeAlias, isNull);
+        await choose('Simpan');
+        expect(fixture.payeeAlias, 'Kios sekolah');
+        await detail();
+        expect(find.text('Kios sekolah'), findsOneWidget);
+        expect(find.text('Lepas'), findsOneWidget);
+        await choose('Lepas');
+        await choose('Lepas alias');
+        expect(fixture.payeeAlias, isNull);
+        expect(fixture.balance, 50000);
+      });
       testWidgets('Bandingkan dua catatan server di $width dp', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);

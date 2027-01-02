@@ -67,6 +67,20 @@ void main() {
         (await Collection.payees.load(api)).single['name'],
         'Koperasi sekolah',
       );
+      final receiverPath = '/payees/${receiver['id']}';
+      final withAlias = await api.exchange(
+        '$receiverPath/aliases',
+        body: {'rawName': 'Kios siswa'},
+      );
+      final alias = rowsOf(withAlias['aliases'])
+          .singleWhere((row) => row['rawName'] == 'Kios siswa');
+      await expectLater(
+        peer.exchange(
+          '$receiverPath/aliases',
+          body: {'rawName': '  Kios siswa  '},
+        ),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 409)),
+      );
       final group = await api.exchange(
         '/transaction-groups',
         body: {...title, 'transactionIds': ids},
@@ -114,8 +128,29 @@ void main() {
           'transferNature': 'not_transfer',
           'time': DateTime.now().toUtc().toIso8601String(),
           'note': 'Roti dari integrasi',
+          'payeeId': receiver['id'],
           'applyAutomations': true,
         },
+      );
+      final linkedPayee = await api.exchange(receiverPath);
+      expect(linkedPayee['stats']['transactionCount'], 1);
+      expect(linkedPayee['stats']['netFlowRef'], -1000);
+      expect(
+        (await b.journal(payee: receiver['id'])).single['note'],
+        'Roti dari integrasi',
+      );
+      await api.request(
+        '$receiverPath/aliases/${alias['id']}',
+        method: 'DELETE',
+      );
+      expect(
+        rowsOf((await api.exchange(receiverPath))['aliases'])
+            .map((row) => row['rawName']),
+        isNot(contains('Kios siswa')),
+      );
+      expect(
+        (await b.journal(payee: receiver['id'])).single['payeeId'],
+        receiver['id'],
       );
       final optedIn = await api.exchange(
         '/automations/preview',
@@ -467,6 +502,10 @@ void main() {
       );
       final other = connect();
       await register(other);
+      await expectLater(
+        other.exchange(receiverPath),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
+      );
       await expectLater(
         send(other, fee),
         throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),

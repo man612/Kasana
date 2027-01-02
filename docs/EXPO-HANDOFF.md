@@ -8,6 +8,12 @@ Kesampingkan pengujian HP pada tahap ini. Lanjutkan pemeriksaan host, API sintet
 
 **Cakupan tetap produk.** LAJUR khusus Indonesia, IDR sebagai satu-satunya mata uang pengguna, dan zona buku WIB/WITA/WIT. Integrasi bank luar negeri dan pilihan mata uang lain di luar cakupan. Tunda seluruh fitur dan otomasi berbasis AI sampai Yasman meminta kembali. Otomasi berbasis aturan tetap bisa dilanjutkan. Keputusan ini juga tercatat di [AGENTS](../AGENTS.md), [produk](../PRODUCT.md) dan [matriks paritas](FLUTTER-PARITAS.md). Gunakan bagian ini sebagai mandat terbaru.
 
+## Flutter · rincian penerima dan alias
+
+Lanjutan dari [f4a39b064](https://github.com/man612/Kasana/commit/f4a39b0647cfb3deeec9f5373a24ee36061a8734). **Rencana, aset dan pengaturan → Penerima** menampilkan arus bersih, jumlah mutasi, dan hingga 30 transaksi terkait dari rekening IDR aktif. Tambah dan lepas alias lewat tinjauan. Nama utama dikelola lewat Ganti nama. Pengelolaan ini memakai API penerima yang sudah ada.
+
+Uji API sintetis memeriksa alias duplikat dari sesi kedua, isolasi pemilik, transaksi yang sudah tertaut setelah alias dilepas, dan arus keluar Rp1.000. Analisis Flutter dan 40 uji widget server lulus, termasuk rincian transaksi serta tinjauan tambah dan lepas alias di 320 dan 393 dp.
+
 ## Flutter · rekonsiliasi catatan mirip di jurnal IDR
 
 Lanjutan dari [f319ea0e3](https://github.com/man612/Kasana/commit/f319ea0e35aedf3b4c2b09174d0b5e79c7af1a8a). Dari detail mutasi server, buka **Bandingkan catatan serupa**. Pencarian dibatasi ke rekening, arah, nominal dan hari buku yang sama. Pilih catatan yang dipertahankan, tinjau saldo akhir, lalu pindahkan catatan lainnya ke Sampah. Server memeriksa versi kedua mutasi dan saldo yang disetujui.

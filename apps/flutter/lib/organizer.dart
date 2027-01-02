@@ -77,7 +77,9 @@ extension _Organizer on _ServerPageState {
         if (mounted && add == true) {
           await selectMembers(name, '$path/transactions', group: false);
         }
-      case Collection.platforms || Collection.payees:
+      case Collection.payees:
+        await showPayee(choice['id']);
+      case Collection.platforms:
         final edit = await _form(context, section.title, {
           'name': _Field('Nama', initial: name),
         }, submit: 'Periksa nama');
@@ -85,7 +87,7 @@ extension _Organizer on _ServerPageState {
         await confirmItem(path, edit, [
           info('Semula', name),
           info('Nama baru', edit['name']!),
-        ], method: section == Collection.payees ? 'PATCH' : 'PUT');
+        ], method: 'PUT');
       case Collection.deals:
         await showVentureDeal(choice['id']);
     }

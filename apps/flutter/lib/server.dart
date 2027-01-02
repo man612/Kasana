@@ -50,6 +50,7 @@ part 'server_portfolio_comparison.dart';
 part 'server_import_history.dart';
 part 'server_contributions.dart';
 part 'server_duplicate_review.dart';
+part 'server_payees.dart';
 
 const serverOrigin = String.fromEnvironment('LAJUR_API_ORIGIN');
 

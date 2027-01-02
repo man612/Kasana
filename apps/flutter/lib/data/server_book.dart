@@ -130,6 +130,7 @@ class ServerBook {
     String search = '',
     String? bank,
     String? billCandidateFor,
+    String? payee,
     DateTime? month,
     DateTime? day,
   }) async {
@@ -140,6 +141,7 @@ class ServerBook {
         'offset': '$offset',
         'order': planned ? 'ASC' : 'DESC',
         'billCandidateFor': ?billCandidateFor,
+        'payeeIds': ?payee,
         ..._journalFilters(search: search, bank: bank, month: month, day: day),
       },
     ).query;
