@@ -79,7 +79,7 @@ enum ReviewList {
   transfers('Kandidat transfer', '/transactions/transfer-recommendations'),
   pending('Tertunda', '/transactions/reconciliation/stuck-pending'),
   history('Riwayat rekonsiliasi', '/transactions/reconciliation/history'),
-  imports('Riwayat impor', '/import/batches-history');
+  imports('Riwayat impor lainnya', '/import/batches-history');
 
   const ReviewList(this.title, this.path);
   final String title, path;

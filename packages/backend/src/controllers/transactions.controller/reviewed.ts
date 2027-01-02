@@ -6,6 +6,7 @@ import { loanNoteEventSchema } from '@services/loans/zod-schemas';
 import { createKeyedTransfer, settleTransfer } from '@services/transactions/create-keyed-transfer';
 import { listIncoming } from '@services/transactions/incoming';
 import { readBookReceipt, runBookCommand, settleBookCommand } from '@services/transactions/reviewed-command';
+import { listReviewedImports, reviewedImportEntries } from '@services/transactions/reviewed-imports';
 import { listInstallments } from '@services/transactions/reviewed-installments';
 import { z } from 'zod';
 
@@ -13,6 +14,22 @@ import { createTransactionBodySchema } from './schemas';
 
 const uuid = z.string().uuid();
 const rupiah = z.number().int().min(-999_999_999_999).max(999_999_999_999);
+
+export const reviewedImports = createController(
+  z.object({ query: z.object({ offset: z.coerce.number().int().min(0).max(2_147_483_647).default(0) }) }),
+  async ({ user, query, res }) => {
+    res.set('Cache-Control', 'private, no-store');
+    return { data: await listReviewedImports(user.id, query.offset) };
+  },
+);
+
+export const reviewedImport = createController(
+  z.object({ params: z.object({ batch: uuid }) }),
+  async ({ user, params, res }) => {
+    res.set('Cache-Control', 'private, no-store');
+    return { data: await reviewedImportEntries(user.id, params.batch) };
+  },
+);
 const scheduleTarget = {
   bill: uuid,
   version: z.string().regex(/^[a-f0-9]{64}$/),

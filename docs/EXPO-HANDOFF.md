@@ -1,5 +1,13 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · riwayat impor mutasi
+
+Lanjutan dari [74f3c6c33](https://github.com/man612/Kasana/commit/74f3c6c33d2a42c3bffb5f99d1c1b10cf09f4f5d). **Rencana, aset dan pengaturan → Periksa mutasi → Riwayat impor Flutter** membaca bukti kelompok impor lama dan baru. Tiap kelompok menampilkan rekening asal, tanggal dalam zona buku, jumlah baris yang masih tersedia dan arus bersihnya. Rincian mempertahankan sen. Mutasi yang dipindah rekening, masuk Sampah atau dihapus dikecualikan. Kelompok tanpa mutasi yang tersedia tidak tampil. Riwayat dari format impor lain tetap bisa dibuka di menu yang sama.
+
+Tiga skenario API sintetis dan 32 uji widget server lulus. Skenario impor mencakup tiga kelompok, impor duplikat yang gagal atomik, saldo, pemilik lain menerima 404 dan jumlah tersisa setelah Sampah. [Draf tampilan](../DESIGN.md#draf-flutter--riwayat-impor-mutasi) diuji pada 320 dan 393 dp. Analisis, typecheck, lint berkas terkait dan pemeriksaan inventaris lulus.
+
+[CI 74f3c6c33](https://github.com/man612/Kasana/actions/runs/53273521704) mengompilasi dan memverifikasi tanda tangan APK ARM64 debug, serta melampirkan [artefak](https://github.com/man612/Kasana/actions/runs/53273521704/artifacts/18456571035). Unduhan dari penyimpanan artefak ditolak HTTP 403 di Cloud, sehingga checksum berkas belum dicek ulang pada sesi ini. Windows Yasman berstatus offline saat dicek. Moto G45 dan iOS masih terbuka.
+
 ## Flutter · rekonsiliasi posisi portofolio
 
 Lanjutan dari [79d710b4f](https://github.com/man612/Kasana/commit/79d710b4fc56b17ddca637dd235de110d5c51b9c). **Rencana, aset dan pengaturan → Portofolio → pilih portofolio → Rekonsiliasi posisi** membandingkan posisi terbuka di buku lokal dengan posisi harga manual di portofolio server IDR terpilih. Kode aset menentukan pasangan. Ringkasan menampilkan selisih nilai, jumlah posisi berbeda, dan aset yang hanya ada di satu buku. Rincian menampilkan unit, modal dan harga pada tiap sisi. Perbandingan ini baca-saja.

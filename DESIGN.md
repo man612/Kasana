@@ -1,5 +1,9 @@
 # LAJUR. · Keputusan desain Yasman
 
+## Draf Flutter · riwayat impor mutasi
+
+Nama rekening menjadi judul kelompok. Tanggal dan jumlah mutasi yang tersedia membantu memilih kelompok. Rincian menempatkan arus bersih di atas tanggal serta jumlah baris, lalu meratakan nominal mutasi ke kanan. Data sintetis pada [riwayat 320 dp](docs/review-flutter-indonesia/riwayat-impor/320-riwayat-impor.png), [rincian 320 dp](docs/review-flutter-indonesia/riwayat-impor/320-rincian-impor.png), [riwayat 393 dp](docs/review-flutter-indonesia/riwayat-impor/393-riwayat-impor.png) dan [rincian 393 dp](docs/review-flutter-indonesia/riwayat-impor/393-rincian-impor.png).
+
 ## Draf Flutter · rekonsiliasi posisi portofolio
 
 Selisih nilai menjadi angka utama. Kedua total rata kanan. Posisi yang berbeda atau hanya ada di satu buku muncul sebelum posisi yang cocok, dengan rincian unit, modal dan harga saat dibuka. Tangkapan sintetis [320 dp](docs/review-flutter-indonesia/rekonsiliasi-portofolio/320-posisi.png) dan [393 dp](docs/review-flutter-indonesia/rekonsiliasi-portofolio/393-posisi.png).

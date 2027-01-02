@@ -33,6 +33,8 @@ import {
   installments,
   receipt,
   reviewed,
+  reviewedImport,
+  reviewedImports,
   reviewedTransfer,
   settle,
 } from '@controllers/transactions.controller/reviewed';
@@ -81,6 +83,8 @@ router.post('/reviewed', checkBaseCurrencyLock, reviewed);
 router.post('/reviewed/transfer', checkBaseCurrencyLock, reviewedTransfer);
 router.get('/reviewed/receipt', receipt);
 router.get('/reviewed/installments', installments);
+router.get('/reviewed/imports', reviewedImports);
+router.get('/reviewed/imports/:batch', reviewedImport);
 router.get('/reviewed/incoming', incoming);
 router.get('/reviewed/export', exportReviewed);
 router.post('/reviewed/settle', settle);

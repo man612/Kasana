@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lajur/book.dart' show instantOf, Portfolio, Trade, TradeKind;
 import 'package:lajur/data/cash_comparison.dart';
+import 'package:lajur/data/import_history.dart';
 import 'package:lajur/data/portfolio_comparison.dart';
 import 'package:lajur/data/session.dart';
 import 'package:lajur/data/server_book.dart';
@@ -470,7 +471,8 @@ void main() {
         lines.last['time'],
         instantOf(DateTime.utc(2025, 1, 2), book.zone).toIso8601String(),
       );
-      await book.submit(book.draft('import', b, payload: lines));
+      final firstImport = book.draft('import', b, payload: lines);
+      await book.submit(firstImport);
       book = await load();
       expect(book.total, 211000);
       expect(await book.journal(search: 'Rp3.000'), hasLength(1));
@@ -701,6 +703,43 @@ void main() {
         ),
         isEmpty,
       );
+      final history = ImportHistory(book);
+      final groups = await history.page(0);
+      expect(groups.items.map((group) => group.count), [17, 17, 2]);
+      expect(groups.next, isNull);
+      final imported = groups.items.last;
+      expect(imported.id, firstImport['key']);
+      expect(imported.account, 'Saku');
+      final entries = await history.entries(imported);
+      expect(entries.map((e) => e.cents), [-300000, 400000]);
+      expect(entries.first.note, 'Jajan, "uji"');
+      expect(entries.last.date, DateTime.utc(2025, 1, 2));
+      final outsider = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        Memory(),
+        adapter: Loopback(),
+      );
+      addTearDown(outsider.close);
+      await outsider.login(
+        '${uuid.v4()}@example.test',
+        uuid.v4(),
+        name: 'Terpisah',
+      );
+      final foreign = ImportHistory(await ServerBook.load(outsider));
+      expect((await foreign.page(0)).items, isEmpty);
+      await expectLater(
+        foreign.entries(imported),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
+      );
+      await outsider.logout();
+      final importedRow = (await book.journal(search: 'Jajan')).single;
+      final total = book.total;
+      await book.submit(book.draft('trash', b, row: importedRow));
+      final remaining = (await history.page(0)).items.last;
+      expect(remaining.count, 1);
+      expect(remaining.originalCount, 2);
+      expect((await history.entries(imported)).single.cents, 400000);
+      expect((await load()).total, total + 3000);
       await api.logout();
     },
     timeout: const Timeout(Duration(minutes: 2)),

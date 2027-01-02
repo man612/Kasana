@@ -603,10 +603,12 @@ extension _Organizer on _ServerPageState {
 
   Future<void> reviewMovements() async {
     final choice = await options(context, 'Periksa mutasi', [
+      'Riwayat impor Flutter',
       for (final review in ReviewList.values) review.title,
     ], -1);
     if (!mounted || choice == null) return;
-    final review = ReviewList.values[choice];
+    if (choice == 0) return showImportHistory();
+    final review = ReviewList.values[choice - 1];
     Json? base;
     if (review == ReviewList.transfers) {
       final recent = await recentPersonal();

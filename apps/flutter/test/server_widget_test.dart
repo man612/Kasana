@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import 'reviewed_test.dart' show Memory;
 
 class _Fixture implements HttpClientAdapter {
+  static const importBatch = '24521ada-bdb0-4341-a29a-feb690a722c1';
   bool budgeting = false;
   bool wealthReport = false;
   int? ventureValuation;
@@ -643,6 +644,40 @@ class _Fixture implements HttpClientAdapter {
               'amount': 2500,
               'paymentType': 'qris',
             },
+        ];
+      case '/transactions/reviewed/imports':
+        expectSync(options.method, 'GET');
+        final offset = options.uri.queryParameters['offset'];
+        expectSync(offset, offset == '0' ? '0' : '20');
+        result = {
+          'items': [
+            {
+              'batch': importBatch,
+              'account': offset == '0'
+                  ? 'Saku uji impor'
+                  : 'Kas uji sebelumnya',
+              'recordedAt': '2027-01-02T15:30:00Z',
+              'count': 2,
+              'originalCount': 3,
+            },
+          ],
+          'next': offset == '0' ? 20 : null,
+        };
+      case '/transactions/reviewed/imports/$importBatch':
+        expectSync(options.method, 'GET');
+        result = [
+          {
+            'time': '2027-01-01T15:30:00Z',
+            'note': 'Kopi uji',
+            'amount': 3200.25,
+            'transactionType': 'expense',
+          },
+          {
+            'time': '2027-01-01T15:00:00Z',
+            'note': 'Setoran uji',
+            'amount': 8000,
+            'transactionType': 'income',
+          },
         ];
       case '/transactions/reviewed/export':
         expectSync(options.uri.queryParameters['notes'], 'false');
@@ -1278,6 +1313,48 @@ void main() {
       expect(t.takeException(), isNull);
     });
     for (final width in [320, 393]) {
+      testWidgets('Riwayat impor dan rincian di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture();
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        final shot = GlobalKey();
+        await t.pumpWidget(page(shot, ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        await choose('Masuk');
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Periksa mutasi');
+        await choose('Riwayat impor Flutter');
+        expect(
+          find.textContaining('3 Jan 2027 · 2 dari 3 mutasi'),
+          findsOneWidget,
+        );
+        await capture(t, shot, width, 'riwayat-impor');
+        await choose('Berikutnya');
+        expect(find.text('Kas uji sebelumnya'), findsOneWidget);
+        await choose('Sebelumnya');
+        await choose('Saku uji impor');
+        expect(find.text('Arus bersih tercatat'), findsOneWidget);
+        expect(find.text('Rp4.799,75'), findsOneWidget);
+        expect(find.text('−Rp3.200,25'), findsOneWidget);
+        expect(find.text('Kopi uji'), findsOneWidget);
+        expect(fixture.posts, 0);
+        await capture(t, shot, width, 'rincian-impor');
+      });
       testWidgets('Rekonsiliasi posisi lokal dan server di $width dp', (
         t,
       ) async {
