@@ -92,6 +92,38 @@ class ServerBook {
       .where((a) => a['excludeFromStats'] != true)
       .fold(0, (v, a) => v + rupiah(a['currentBalance']));
   Json account(String id) => accounts.singleWhere((a) => a['id'] == id);
+  Map<String, String> _journalFilters({
+    required String search,
+    String? bank,
+    DateTime? month,
+    DateTime? day,
+  }) {
+    final n = RegExp(
+      r'^(?:[+−-]?Rp\s*)?(\d{1,12}|\d{1,3}(?:\.\d{3}){1,3})$',
+      caseSensitive: false,
+    ).firstMatch(search.trim())?.group(1)?.replaceAll('.', '');
+    final from =
+        day ?? (month == null ? null : DateTime.utc(month.year, month.month));
+    final until =
+        day?.add(const Duration(days: 1)) ??
+        (month == null ? null : DateTime.utc(month.year, month.month + 1));
+    return {
+      'accountIds': ?bank,
+      if (n != null) ...{
+        'amountGte': n,
+        'amountLte': n,
+      } else if (search.trim().isNotEmpty)
+        'noteSearch': search.trim(),
+      if (from != null && until != null) ...{
+        'from': instantOf(from, zone).toIso8601String(),
+        'to': instantOf(
+          until,
+          zone,
+        ).subtract(const Duration(milliseconds: 1)).toIso8601String(),
+      },
+    };
+  }
+
   Future<List<Json>> journal({
     bool planned = false,
     int offset = 0,
@@ -101,42 +133,37 @@ class ServerBook {
     DateTime? month,
     DateTime? day,
   }) async {
-    final n = RegExp(
-      r'^(?:[+−-]?Rp\s*)?(\d{1,12}|\d{1,3}(?:\.\d{3}){1,3})$',
-      caseSensitive: false,
-    ).firstMatch(search.trim())?.group(1)?.replaceAll('.', '');
     final query = Uri(
       queryParameters: {
         'isPlanned': '$planned',
         'limit': '$pageSize',
         'offset': '$offset',
         'order': planned ? 'ASC' : 'DESC',
-        'accountIds': ?bank,
         'billCandidateFor': ?billCandidateFor,
-        if (n != null) ...{
-          'amountGte': n,
-          'amountLte': n,
-        } else if (search.trim().isNotEmpty)
-          'noteSearch': search.trim(),
-        if (day != null) ...{
-          'from': instantOf(day, zone).toIso8601String(),
-          'to': instantOf(
-            day.add(const Duration(days: 1)),
-            zone,
-          ).subtract(const Duration(milliseconds: 1)).toIso8601String(),
-        } else if (month != null) ...{
-          'from': instantOf(
-            DateTime.utc(month.year, month.month),
-            zone,
-          ).toIso8601String(),
-          'to': instantOf(
-            DateTime.utc(month.year, month.month + 1),
-            zone,
-          ).subtract(const Duration(milliseconds: 1)).toIso8601String(),
-        },
+        ..._journalFilters(search: search, bank: bank, month: month, day: day),
       },
     ).query;
     return rowsOf(await session.request('/transactions?$query'));
+  }
+
+  Future<List<Json>> journalExport({
+    required String search,
+    required bool notes,
+    String? bank,
+    DateTime? month,
+  }) async {
+    if (session.owner.scope != scope) throw const Refusal(403);
+    final query = Uri(
+      queryParameters: {
+        ..._journalFilters(search: search, bank: bank, month: month),
+        'notes': '$notes',
+      },
+    ).query;
+    final data = rowsOf(
+      await session.request('/transactions/reviewed/export?$query'),
+    );
+    if (session.owner.scope != scope) throw const Refusal(403);
+    return data;
   }
 
   Json draft(
@@ -334,7 +361,7 @@ class ServerBook {
   }
 }
 
-/// Export only the visible server page, keeping user text inert in spreadsheets.
+/// Keep user text inert in spreadsheets and keep server decimal amounts exact.
 String journalCsv(
   List<Json> rows,
   int zone,
@@ -346,13 +373,21 @@ String journalCsv(
   ];
   for (final row in rows) {
     final date = localTime(DateTime.parse(row['time']), zone);
-    final n =
-        rupiah(row['amount']) * (row['transactionType'] == 'expense' ? -1 : 1);
+    final amount = row['amount'];
+    final magnitude =
+        amount is String && RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(amount)
+        ? (amount.contains('.')
+              ? amount.replaceFirst(RegExp(r'\.?0+$'), '')
+              : amount)
+        : '${rupiah(amount)}';
+    final sign = row['transactionType'] == 'expense' ? '-' : '';
     output.add(
       [
         '${dayOf(date)} ${timeLabel(date)}',
-        csvCell(names[row['accountId']] ?? 'Rekening terkait'),
-        '$n',
+        csvCell(
+          row['account'] ?? names[row['accountId']] ?? 'Rekening terkait',
+        ),
+        '$sign$magnitude',
         if (notes) csvCell(row['note'] ?? ''),
       ].join(';'),
     );

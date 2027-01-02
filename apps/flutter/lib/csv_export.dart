@@ -8,12 +8,14 @@ import 'components.dart';
 
 enum CsvDestination { clipboard, document }
 
-enum JournalCsvName {
+enum CsvName {
   local('LAJUR-jurnal-lokal.csv'),
-  server('LAJUR-jurnal-server.csv');
+  server('LAJUR-jurnal-server.csv'),
+  portfolio('LAJUR-portofolio.csv'),
+  comparison('LAJUR-perbandingan-arus-kas.csv');
 
   final String filename;
-  const JournalCsvName(this.filename);
+  const CsvName(this.filename);
 }
 
 bool get supportsCsvDocument =>
@@ -36,9 +38,9 @@ List<Widget> csvDestinations(BuildContext context) => [
     ),
 ];
 
-Future<String?> exportJournalCsv(
+Future<String?> saveCsv(
   String csv,
-  JournalCsvName name,
+  CsvName name,
   CsvDestination destination,
 ) async {
   if (destination == CsvDestination.clipboard) {

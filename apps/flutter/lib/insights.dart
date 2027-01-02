@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'book.dart';
 import 'components.dart';
+import 'csv_export.dart';
 
 enum Dimension {
   bank('Rekening'),
@@ -144,19 +145,19 @@ class _ComparisonState extends State<Comparison> {
     List<({DateTime from, DateTime until, Map<String, Totals> values})> periods,
   ) async {
     final dimension = by.name;
-    final approved = await sheet<bool>(
+    final destination = await sheet<CsvDestination>(
       context,
       'Salin CSV perbandingan',
       (c) => [
         txt(
-          'Ringkasan ${dimension.toLowerCase()} akan disalin ke papan klip.',
+          'CSV memuat ringkasan ${dimension.toLowerCase()}. Aplikasi lain dapat membaca papan klip.',
           14,
         ),
         gap(12),
-        LajurAction('Salin CSV', () => Navigator.pop(c, true)),
+        ...csvDestinations(c),
       ],
     );
-    if (approved != true || !mounted) return;
+    if (destination == null || !mounted) return;
     final csv = [
       'Tanggal awal;Tanggal akhir;Dimensi;Kelompok;Pemasukan (Rp);Pengeluaran (Rp)',
       for (final period in periods)
@@ -165,16 +166,14 @@ class _ComparisonState extends State<Comparison> {
     ].join('\n');
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await Clipboard.setData(ClipboardData(text: csv));
-      if (mounted) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Ringkasan CSV disalin.')),
-        );
+      final message = await saveCsv(csv, CsvName.comparison, destination);
+      if (mounted && message != null) {
+        messenger.showSnackBar(SnackBar(content: Text(message)));
       }
-    } on PlatformException {
+    } catch (_) {
       if (mounted) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('Ringkasan CSV belum tersalin.')),
+          const SnackBar(content: Text('Ekspor CSV belum berhasil.')),
         );
       }
     }

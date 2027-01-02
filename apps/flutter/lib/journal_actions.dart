@@ -285,9 +285,9 @@ class JournalActions {
     );
     if (destination != null && context.mounted) {
       try {
-        final message = await exportJournalCsv(
+        final message = await saveCsv(
           localCsv(book, rows, notes: notes),
-          JournalCsvName.local,
+          CsvName.local,
           destination,
         );
         if (message != null) notice(message);

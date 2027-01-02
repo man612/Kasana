@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'book.dart';
 import 'components.dart';
 import 'controller.dart';
+import 'csv_export.dart';
 
 String _gain(int n) => '${n > 0 ? '+' : ''}${rp(n)}';
 Color _tone(int n) => n == 0
@@ -111,26 +111,26 @@ class _PortfolioState extends ConsumerState<PortfolioPage> {
   }
 
   Future<void> export(Portfolio data) async {
-    final ok = await sheet<bool>(
+    final destination = await sheet<CsvDestination>(
       context,
       'Ekspor portofolio',
       (c) => [
         info('Baris aktif', '${data.records.length - data.revoked}'),
         txt(
-          'Semua aset dan transaksi aktif akan disalin ke papan klip, termasuk harga, biaya dan referensi. Aplikasi lain dapat membacanya.',
+          'CSV memuat transaksi aktif, harga, biaya dan referensi. Aplikasi lain dapat membaca papan klip.',
           13,
           muted,
         ),
         gap(18),
-        LajurAction('Salin CSV', () => Navigator.pop(c, true)),
+        ...csvDestinations(c),
       ],
     );
-    if (ok != true || !mounted) return;
+    if (destination == null || !mounted) return;
     try {
-      await Clipboard.setData(ClipboardData(text: data.csv));
-      notice('CSV disalin ke papan klip.');
+      final message = await saveCsv(data.csv, CsvName.portfolio, destination);
+      if (message != null) notice(message);
     } catch (_) {
-      notice('CSV belum tersalin.');
+      notice('Ekspor CSV belum berhasil.');
     }
   }
 

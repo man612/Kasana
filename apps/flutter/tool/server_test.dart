@@ -537,6 +537,54 @@ void main() {
         api.exchange(billPath, body: billReview),
         throwsA(isA<Refusal>().having((e) => e.status, 'status', 409)),
       );
+      for (var batch = 0; batch < 2; batch++) {
+        book = await load();
+        final rows = book.statement(
+          [
+            for (var i = 0; i < 17; i++)
+              'CSV-$batch-$i;2025-01-03 00:30;1;Riwayat ekspor',
+          ].join('\n'),
+        );
+        await book.submit(book.draft('import', b, payload: rows));
+      }
+      book = await load();
+      final exportMonth = DateTime.utc(2025, 1);
+      expect(
+        await book.journal(
+          bank: b,
+          month: exportMonth,
+          search: 'Riwayat ekspor',
+        ),
+        hasLength(30),
+      );
+      final exported = await book.journalExport(
+        bank: b,
+        month: exportMonth,
+        search: 'Riwayat ekspor',
+        notes: false,
+      );
+      expect(exported.map((row) => row['id']).toSet(), hasLength(34));
+      expect(
+        exported.every(
+          (row) => row['amount'] == '1.00' && !row.containsKey('note'),
+        ),
+        isTrue,
+      );
+      final withNotes = await book.journalExport(
+        bank: b,
+        month: exportMonth,
+        search: 'Riwayat ekspor',
+        notes: true,
+      );
+      expect(withNotes.every((row) => row['note'] == 'Riwayat ekspor'), isTrue);
+      expect(
+        await book.journalExport(
+          bank: a,
+          search: 'Riwayat ekspor',
+          notes: false,
+        ),
+        isEmpty,
+      );
       await api.logout();
     },
     timeout: const Timeout(Duration(minutes: 2)),

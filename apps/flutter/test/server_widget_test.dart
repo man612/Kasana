@@ -541,6 +541,18 @@ class _Fixture implements HttpClientAdapter {
               'paymentType': 'qris',
             },
         ];
+      case '/transactions/reviewed/export':
+        expectSync(options.uri.queryParameters['notes'], 'false');
+        result = [
+          for (var i = 0; i < 31; i++)
+            {
+              ...row,
+              'id': 'export-$i',
+              'account': 'Tunai',
+              'amount': '1200.50',
+              'note': null,
+            },
+        ];
       case '/transactions/from-server':
         result = row;
       case '/share/invitations/received':
@@ -931,7 +943,7 @@ void main() {
     expect(csv, contains('""halo""'));
     expect(journalCsv(rows, 2, names, notes: false), isNot(contains('rumus')));
   });
-  testWidgets('Simpan jurnal server di Android, batal dan konfirmasi', (
+  testWidgets('Simpan jurnal server di Android, halaman dan semua hasil', (
     t,
   ) async {
     t.view.devicePixelRatio = 1;
@@ -953,7 +965,11 @@ void main() {
       expect(csv, contains('"Tunai";-1200'));
       expect(csv, isNot(contains('Rahasia')));
       expect(csv, isNot(contains('Nasi')));
-      return ++attempts == 2;
+      if (attempts == 2) {
+        expect(csv.split('\r\n'), hasLength(32));
+        expect(csv, contains('-1200.5'));
+      }
+      return ++attempts >= 2;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(documents, null));
     await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: true)));
@@ -977,7 +993,11 @@ void main() {
         saved ? findsOneWidget : findsNothing,
       );
     }
-    expect(attempts, 2);
+    await choose(find.text('Ekspor semua hasil CSV'));
+    await choose(find.text('Waktu, rekening dan rupiah'));
+    expect(find.text('Cuplikan 4 dari 31 baris.'), findsOneWidget);
+    await choose(find.text('Simpan berkas CSV'));
+    expect(attempts, 3);
     expect(t.takeException(), isNull);
   });
   for (final error in [409, 503]) {

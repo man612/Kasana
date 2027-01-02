@@ -776,35 +776,63 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
       child: Text(register ? 'Sudah punya akun' : 'Buat akun uji'),
     ),
   ];
-  Future<void> exportPage() async {
-    final choice = await options(context, 'Ekspor halaman jurnal', [
-      'Waktu, rekening dan rupiah',
-      'Sertakan catatan',
-    ], -1);
-    if (!mounted || choice == null || hidden) return;
-    final csv = journalCsv(rows, book.zone, sources, notes: choice == 1);
+  Future<void> exportPage({bool all = false}) async {
+    final generation = _generation;
+    final source = book;
+    final choice = await options(
+      context,
+      all ? 'Ekspor hasil filter' : 'Ekspor halaman jurnal',
+      ['Waktu, rekening dan rupiah', 'Sertakan catatan'],
+      -1,
+    );
+    if (!mounted || choice == null || !active(generation)) return;
+    final notes = choice == 1;
+    final items = all
+        ? await source.journalExport(
+            search: search,
+            bank: bank,
+            month: month,
+            notes: notes,
+          )
+        : rows;
+    if (!mounted || !active(generation)) return;
+    if (items.isEmpty) {
+      return warn('Belum ada mutasi yang cocok untuk diekspor.');
+    }
+    final csv = journalCsv(items, source.zone, sources, notes: notes);
     final destination = await sheet<CsvDestination>(
       context,
-      'Ekspor ${rows.length} baris',
+      'Ekspor ${items.length} baris',
       (c) => [
         txt(
-          'CSV memuat halaman dan filter aktif. Aplikasi lain dapat membaca papan klip.',
+          all
+              ? 'CSV memuat mutasi buatan Anda di rekening IDR aktif yang cocok dengan filter, termasuk setiap sisi dari rekening tersebut.'
+              : 'CSV memuat halaman dan filter aktif.',
           13,
           muted,
         ),
         gap(12),
-        txt(csv, 12),
+        txt(
+          all
+              ? journalCsv(
+                  items.take(4).toList(),
+                  source.zone,
+                  sources,
+                  notes: notes,
+                )
+              : csv,
+          12,
+        ),
+        if (all && items.length > 4)
+          txt('Cuplikan 4 dari ${items.length} baris.', 12, muted),
+        txt('Aplikasi lain dapat membaca papan klip.', 12, muted),
         gap(12),
         ...csvDestinations(c),
       ],
     );
-    if (!mounted || hidden || destination == null) return;
+    if (!mounted || !active(generation) || destination == null) return;
     try {
-      final message = await exportJournalCsv(
-        csv,
-        JournalCsvName.server,
-        destination,
-      );
+      final message = await saveCsv(csv, CsvName.server, destination);
       if (mounted && message != null) warn(message);
     } catch (_) {
       if (mounted) warn('Ekspor CSV belum berhasil.');
@@ -1072,9 +1100,18 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
           ),
       ]),
     if (!hidden && !planned && rows.isNotEmpty)
-      TextButton(
-        onPressed: exportPage,
-        child: const Text('Ekspor halaman CSV'),
+      Wrap(
+        spacing: 6,
+        children: [
+          TextButton(
+            onPressed: exportPage,
+            child: const Text('Ekspor halaman CSV'),
+          ),
+          TextButton(
+            onPressed: () => pick(() => exportPage(all: true)),
+            child: const Text('Ekspor semua hasil CSV'),
+          ),
+        ],
       ),
     if (offset > 0 || hasNext)
       Row(

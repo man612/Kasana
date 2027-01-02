@@ -9,6 +9,7 @@ import bulkDelete from '@controllers/transactions.controller/bulk-delete';
 import bulkUpdate from '@controllers/transactions.controller/bulk-update';
 import createTransaction from '@controllers/transactions.controller/create-transaction';
 import deleteTransaction from '@controllers/transactions.controller/delete-transaction';
+import exportReviewed from '@controllers/transactions.controller/export-reviewed';
 import extractReceipt from '@controllers/transactions.controller/extract-receipt';
 import getPlannedSummary from '@controllers/transactions.controller/get-planned-summary';
 import getPortfolioLink from '@controllers/transactions.controller/get-portfolio-link';
@@ -60,7 +61,10 @@ router.post(
   authenticateSessionOrUploadToken,
   requireFeature(FEATURES.attachments),
   attachmentUploadRateLimit,
-  express.raw({ type: 'application/octet-stream', limit: ATTACHMENT_MAX_FILE_BYTES }),
+  express.raw({
+    type: 'application/octet-stream',
+    limit: ATTACHMENT_MAX_FILE_BYTES,
+  }),
   uploadAttachmentController,
 );
 
@@ -78,6 +82,7 @@ router.post('/reviewed/transfer', checkBaseCurrencyLock, reviewedTransfer);
 router.get('/reviewed/receipt', receipt);
 router.get('/reviewed/installments', installments);
 router.get('/reviewed/incoming', incoming);
+router.get('/reviewed/export', exportReviewed);
 router.post('/reviewed/settle', settle);
 router.get('/transfer-recommendations', getTransferRecommendations);
 router.post('/transfer-recommendations/bulk-scan', checkBaseCurrencyLock, bulkScanTransferRecommendations);
@@ -89,7 +94,10 @@ router.post(
   requireFeature(FEATURES.attachments),
   requireFeatureOrTrial(FEATURES.invoice_matching),
   attachmentUploadRateLimit,
-  express.raw({ type: 'application/octet-stream', limit: ATTACHMENT_MAX_FILE_BYTES }),
+  express.raw({
+    type: 'application/octet-stream',
+    limit: ATTACHMENT_MAX_FILE_BYTES,
+  }),
   matchInvoice,
 );
 router.post(
@@ -97,7 +105,10 @@ router.post(
   requireFeature(FEATURES.attachments),
   requireFeatureOrTrial(FEATURES.invoice_matching),
   attachmentUploadRateLimit,
-  express.raw({ type: 'application/octet-stream', limit: ATTACHMENT_MAX_FILE_BYTES }),
+  express.raw({
+    type: 'application/octet-stream',
+    limit: ATTACHMENT_MAX_FILE_BYTES,
+  }),
   extractReceipt,
 );
 router.post(

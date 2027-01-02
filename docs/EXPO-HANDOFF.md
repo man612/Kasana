@@ -1,5 +1,11 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · cakupan ekspor CSV
+
+Lanjutan dari [29f2cd7cb](https://github.com/man612/Kasana/commit/29f2cd7cb74235cb2f3afafa6e5b4e37ed14e59b). Jurnal server menawarkan ekspor halaman dan semua hasil filter. Ekspor lintas halaman membaca satu snapshot untuk mutasi buatan pengguna pada rekening IDR aktif, termasuk tiap sisi pembayaran yang tercatat. Catatan opsional. Portofolio lokal dan perbandingan arus kas juga menawarkan simpan berkas Android dan papan klip.
+
+Uji API sintetis mengekspor 34 mutasi melalui filter yang hanya memuat 30 di halaman pertama. Uji widget memeriksa cuplikan, presisi, pengabaian catatan, batal dan konfirmasi pemilih dokumen simulasi. Penulisan ke penyedia dokumen Moto G45 masih terbuka.
+
 ## Flutter · pemetaan impor CSV IDR
 
 Lanjutan dari [45606ccd7](https://github.com/man612/Kasana/commit/45606ccd701725976404e60ce54de884ca667efe). **Catat di server → Impor mutasi** menerima teks bertanda dan tempelan CSV koma, titik koma atau TSV. Petakan kolom referensi, tanggal, rupiah dan catatan. Tanggal tanpa jam memakai tengah malam zona buku. Pratinjau menampilkan kategori, perubahan dan saldo akhir sebelum konfirmasi. Batas kelompok tetap 20 mutasi. Empat format yang dinonaktifkan menunggu keputusan cakupan.

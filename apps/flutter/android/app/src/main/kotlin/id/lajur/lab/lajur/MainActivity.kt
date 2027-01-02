@@ -90,6 +90,11 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val csvRequest = 0x4c43
-        private val allowedNames = setOf("LAJUR-jurnal-lokal.csv", "LAJUR-jurnal-server.csv")
+        private val allowedNames = setOf(
+            "LAJUR-jurnal-lokal.csv",
+            "LAJUR-jurnal-server.csv",
+            "LAJUR-portofolio.csv",
+            "LAJUR-perbandingan-arus-kas.csv",
+        )
     }
 }
