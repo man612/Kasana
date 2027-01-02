@@ -83,6 +83,12 @@ export type BookCommand = Reviewed &
 type Receipt = { command: string; operation: BookCommand['operation']; ids: string[] };
 type Stored = { accounts: string[]; intent: string; receipt: Receipt | null };
 
+function isScheduleChangeCommand(
+  input: BookCommand,
+): input is Reviewed & Exclude<ScheduleCommand, { operation: 'createBill' }> {
+  return isScheduleChange(input.operation);
+}
+
 const signed = (r: Transactions) =>
   r.transactionType === TRANSACTION_TYPES.expense ? -r.amount.toNumber() : r.amount.toNumber();
 
@@ -175,12 +181,12 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   );
   const stored = await lookup(actor, command);
   if (stored.intent !== intent) throw conflict();
-  const schedule = isScheduleChange(operation);
+  const schedule = isScheduleChangeCommand(input);
   if (schedule && ids.length) throw conflict();
   const accounts = schedule ? [] : await owned(actor, ids);
   if (!inserted.length) {
     if (!stored.receipt) throw conflict();
-    if (isScheduleChange(input.operation)) await findSubscriptionOrThrow({ id: input.payload.bill, userId: actor });
+    if (schedule) await findSubscriptionOrThrow({ id: input.payload.bill, userId: actor });
     return stored.receipt;
   }
   const balances = new Map(input.accounts.map((a) => [a.id, a.balance]));
@@ -276,7 +282,7 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
     shift(ids[1]!, input.operation === 'linkPrincipal' ? input.payload.principal : -input.payload.principal);
   } else if (input.operation === 'linkBill' || input.operation === 'reopenBill') {
     result = await applyPeriod(actor, input, accounts, checked);
-  } else if (input.operation === 'createBill' || isScheduleChange(input.operation)) {
+  } else if (input.operation === 'createBill' || schedule) {
     if (keys.length) throw conflict();
     result = await applySchedule(actor, input, accounts);
   } else if (input.operation === 'edit' && input.payload.secondAmount !== undefined) {
