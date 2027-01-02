@@ -18,9 +18,10 @@ String goalPercentText(int hundredths) {
       '${fraction == 0 ? '' : ',${fraction.toString().padLeft(2, '0')}'}';
 }
 
-Map<String, int> heldGoalShares(List<Json> goals) {
+Map<String, int> heldGoalShares(List<Json> goals, {String? except}) {
   final held = <String, int>{};
   for (final goal in goals) {
+    if (except != null && goal['id'] == except) continue;
     if (goal['status'] != 'active' && goal['status'] != 'paused') continue;
     for (final share in (goal['accounts'] as List).cast<Json>()) {
       if (share['sharePercent'] == null) continue;

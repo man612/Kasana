@@ -1,6 +1,17 @@
-import { GOAL_STATUSES_HOLDING_SHARES, type GoalModel, type RecordId, type UpdateGoalPayload } from '@bt/shared/types';
+import {
+  ACCOUNT_TYPES,
+  GOAL_STATUSES_HOLDING_SHARES,
+  type GoalAccountShareInput,
+  type GoalModel,
+  type RecordId,
+  type UpdateGoalPayload,
+} from '@bt/shared/types';
 import { Money } from '@common/types/money';
+import { ConflictError } from '@js/errors';
 import { removeUndefinedKeys } from '@js/helpers';
+import GoalAccounts from '@models/goal-accounts.model';
+import type Goals from '@models/goals.model';
+import { lockAccountRow } from '@services/accounts/lock-account-row';
 import { applyLogoWrite } from '@services/brand-logos';
 import { withTransaction } from '@services/common/with-transaction';
 
@@ -9,7 +20,47 @@ import { findGoal } from './get-goals';
 import { assertGoalCurrencyConvertible } from './goal-insights';
 import { writeGoalShares } from './share-capacity';
 
-type UpdateGoalParams = UpdateGoalPayload & { userId: number; goalId: RecordId };
+type ShareReview = { updatedAt: string; before: { accountId: RecordId; sharePercent: number }[] };
+type UpdateGoalParams = UpdateGoalPayload & { userId: number; goalId: RecordId; shareReview?: ShareReview };
+
+const shareConflict = () => new ConflictError({ message: 'Periksa kembali pembagian rekening.' });
+
+async function saveReviewedShares(goal: Goals, review: ShareReview, next: GoalAccountShareInput[]) {
+  if (goal.currencyCode !== 'IDR' || !GOAL_STATUSES_HOLDING_SHARES.includes(goal.status)) throw shareConflict();
+  const nextIds = new Set(next.map(({ accountId }) => accountId));
+  const accountIds = [...new Set([...nextIds, ...review.before.map(({ accountId }) => accountId)])].toSorted();
+  for (const accountId of accountIds) {
+    const account = await lockAccountRow({ accountId, userId: goal.userId, noKey: true });
+    if (
+      nextIds.has(accountId) &&
+      (!account ||
+        account.status !== 'active' ||
+        account.currencyCode !== 'IDR' ||
+        account.type !== ACCOUNT_TYPES.system)
+    )
+      throw shareConflict();
+  }
+  const current = await GoalAccounts.findAll({ where: { goalId: goal.id } });
+  const matches = (other: typeof next) =>
+    current.length === other.length &&
+    current.every(
+      ({ accountId, sharePercent }) =>
+        sharePercent !== null &&
+        other.some((share) => share.accountId === accountId && share.sharePercent === sharePercent),
+    );
+  if (matches(next)) return;
+  if (goal.updatedAt.toISOString() !== review.updatedAt || !matches(review.before)) throw shareConflict();
+
+  await writeGoalShares({
+    userId: goal.userId,
+    goalId: goal.id,
+    status: goal.status,
+    target: { amount: goal.targetAmount, currencyCode: goal.currencyCode },
+    shares: next,
+  });
+  goal.changed('updatedAt', true);
+  await goal.save({ fields: ['updatedAt'] });
+}
 
 /** Pause, archive and unarchive are status changes here. Archiving releases the shares; unarchiving re-checks and re-places them. */
 const updateGoalImpl = withTransaction(
@@ -17,6 +68,7 @@ const updateGoalImpl = withTransaction(
     userId,
     goalId,
     accounts,
+    shareReview,
     status,
     currencyCode,
     targetAmount,
@@ -29,6 +81,11 @@ const updateGoalImpl = withTransaction(
     ...fields
   }: UpdateGoalParams): Promise<void> => {
     const goal = await findGoal({ userId, goalId, lock: true });
+    if (shareReview) {
+      if (!accounts?.length) throw shareConflict();
+      await saveReviewedShares(goal, shareReview, accounts);
+      return;
+    }
     const currencyChanged = currencyCode !== undefined && currencyCode !== goal.currencyCode;
 
     if (currencyChanged) {

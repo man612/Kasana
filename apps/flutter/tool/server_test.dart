@@ -182,22 +182,25 @@ void main() {
 
   test('Riwayat target memakai alokasi aktif dan akses pemilik', () async {
     const uuid = Uuid();
-    Future<ServerSession> open() async {
+    Future<ServerSession> open(
+      String email,
+      String password, {
+      bool register = true,
+    }) async {
       final api = ServerSession(
         Uri.parse('https://synthetic.invalid'),
         Memory(),
         adapter: Loopback(),
       );
       addTearDown(api.close);
-      await api.login(
-        '${uuid.v4()}@example.test',
-        uuid.v4(),
-        name: 'Uji target',
-      );
+      await api.login(email, password, name: register ? 'Uji target' : null);
       return api;
     }
 
-    final api = await open(), outsider = await open();
+    final email = '${uuid.v4()}@example.test', password = uuid.v4();
+    final api = await open(email, password),
+        peer = await open(email, password, register: false),
+        outsider = await open('${uuid.v4()}@example.test', uuid.v4());
     Future<String> account(String name) async =>
         (await api.exchange(
               '/accounts',
@@ -269,6 +272,41 @@ void main() {
       outsider.exchange(path),
       throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
     );
+    final prior = {
+      'updatedAt': saved['updatedAt'],
+      'before': [
+        {'accountId': a, 'sharePercent': 25},
+        {'accountId': b, 'sharePercent': 50},
+      ],
+    };
+    Json edit(double cashShare) => {
+      'shareReview': prior,
+      'accounts': [
+        {'accountId': a, 'sharePercent': cashShare},
+        {'accountId': b, 'sharePercent': 50},
+      ],
+    };
+    Future<Json> apply(ServerSession client, double cashShare) async =>
+        (await client.request(path, method: 'PATCH', body: edit(cashShare)))
+            as Json;
+    final edited = await apply(api, 30.25);
+    expect(edited['updatedAt'], isNot(saved['updatedAt']));
+    await expectLater(
+      apply(peer, 32),
+      throwsA(isA<Refusal>().having((e) => e.status, 'status', 409)),
+    );
+    final replayed = await apply(peer, 30.25);
+    expect(replayed['accounts'], edited['accounts']);
+    expect(replayed['updatedAt'], edited['updatedAt']);
+    await expectLater(
+      apply(outsider, 35),
+      throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
+    );
+    expect(heldGoalShares(rowsOf(await api.request('/goals'))), {
+      a: 3025,
+      b: 5000,
+    });
+    expect((await ServerBook.load(api)).total, 603);
   });
   test(
     'Dua catatan mirip dipilih eksplisit dengan versi kedua mutasi',

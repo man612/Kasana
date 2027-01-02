@@ -310,11 +310,37 @@ class _Fixture implements HttpClientAdapter {
             },
         ];
       case '/goals/target':
+        if (options.method == 'PATCH') {
+          expectSync(goalAllocation, true);
+          expectSync(options.data, {
+            'shareReview': {
+              'updatedAt': stamp,
+              'before': [
+                {'accountId': 'a1', 'sharePercent': 30.25},
+              ],
+            },
+            'accounts': [
+              {'accountId': 'a1', 'sharePercent': 45},
+              {'accountId': 'a3', 'sharePercent': 50},
+            ],
+          });
+          goalWrites++;
+          result = {'id': 'target'};
+          break;
+        }
         expectSync(options.method, 'GET');
         result = {
+          'id': 'target',
           'name': 'Dana darurat',
           'currencyCode': 'IDR',
           'targetAmount': 500,
+          if (goalAllocation) ...{
+            'status': 'paused',
+            'updatedAt': stamp,
+            'accounts': [
+              {'accountId': 'a1', 'sharePercent': 30.25},
+            ],
+          },
           'insights': {
             'baseCurrencyCode': 'IDR',
             'currentValue': 225.75,
@@ -2486,6 +2512,44 @@ void main() {
         await choose('Kembali');
         expect(fixture.goalWrites, 0);
         await fill();
+        await choose('Simpan');
+        expect(fixture.goalWrites, 1);
+        expect(fixture.balance, 50000);
+      });
+      testWidgets('Sunting pembagian target tabungan di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()..goalAllocation = true;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        await choose('Masuk');
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Target tabungan');
+        await choose('Dana darurat');
+        await choose('Ubah pembagian');
+        expect(find.text('30,25'), findsOneWidget);
+        expect(find.text('Tunai (maks. 100%)'), findsOneWidget);
+        await t.enterText(find.byKey(const ValueKey('remote-share-a1')), '45');
+        await t.enterText(find.byKey(const ValueKey('remote-share-a3')), '50');
+        await choose('Periksa');
+        expect(find.text('30,25% → 45%'), findsOneWidget);
+        expect(find.text('0% → 50%'), findsOneWidget);
+        expect(fixture.goalWrites, 0);
         await choose('Simpan');
         expect(fixture.goalWrites, 1);
         expect(fixture.balance, 50000);

@@ -1,9 +1,14 @@
 part of 'server.dart';
 
 extension _ServerSavingsGoal on _ServerPageState {
-  Future<void> createSavingsGoal() async {
+  Future<void> saveSavingsGoal({Json? existing}) async {
     final generation = _generation;
     final owner = api.owner;
+    final goalId = existing?['id'] as String?;
+    final prior = {
+      for (final a in rowsOf(existing?['accounts'] ?? const []))
+        a['accountId'] as String: reportCents(a['sharePercent']),
+    };
     final eligible = {
       for (final a in book.accounts)
         if (a['type'] == 'system' &&
@@ -18,7 +23,10 @@ extension _ServerSavingsGoal on _ServerPageState {
           a['id'] as String: a['name'] as String,
     };
     if (eligible.isEmpty) return warn('Perlu rekening IDR aktif untuk target.');
-    final held = heldGoalShares(rowsOf(await api.request('/goals')));
+    final held = heldGoalShares(
+      rowsOf(await api.request('/goals')),
+      except: goalId,
+    );
     if (!mounted || !active(generation) || api.owner.scope != owner.scope) {
       return;
     }
@@ -30,28 +38,39 @@ extension _ServerSavingsGoal on _ServerPageState {
     if (free.isEmpty) {
       return warn('Seluruh persentase rekening sudah teralokasi.');
     }
-    final fields = await _form(context, 'Tambah target tabungan', {
-      'name': _Field(
-        'Nama',
-        validate: (value) =>
-            value.length > 100 ? 'Nama maksimal 100 karakter.' : null,
-      ),
-      'amount': const _Field('Target (Rp)', numeric: true),
-      for (final MapEntry(key: id, value: capacity) in free.entries)
-        'share-$id': _Field(
-          '${eligible[id]} (maks. ${goalPercentText(capacity)}%)',
-          optional: true,
-          keyboard: const TextInputType.numberWithOptions(decimal: true),
-          initial: free.length == 1 ? goalPercentText(capacity) : '',
-          validate: (value) {
-            if (value.isEmpty) return null;
-            final share = parseGoalPercent(value);
-            return share == null || share > capacity
-                ? 'Isi hingga ${goalPercentText(capacity)}% dengan maksimal dua desimal.'
-                : null;
-          },
-        ),
-    }, hint: 'Isi persentase pada rekening yang ingin dipakai.');
+    final fields = await _form(
+      context,
+      existing == null ? 'Tambah target tabungan' : 'Ubah pembagian rekening',
+      {
+        if (existing == null) ...{
+          'name': _Field(
+            'Nama',
+            validate: (value) =>
+                value.length > 100 ? 'Nama maksimal 100 karakter.' : null,
+          ),
+          'amount': const _Field('Target (Rp)', numeric: true),
+        },
+        for (final MapEntry(key: id, value: capacity) in free.entries)
+          'share-$id': _Field(
+            '${eligible[id]} (maks. ${goalPercentText(capacity)}%)',
+            optional: true,
+            keyboard: const TextInputType.numberWithOptions(decimal: true),
+            initial: prior.containsKey(id)
+                ? goalPercentText(prior[id]!)
+                : existing == null && free.length == 1
+                ? goalPercentText(capacity)
+                : '',
+            validate: (value) {
+              if (value.isEmpty) return null;
+              final share = parseGoalPercent(value);
+              return share == null || share > capacity
+                  ? 'Isi hingga ${goalPercentText(capacity)}% dengan maksimal dua desimal.'
+                  : null;
+            },
+          ),
+      },
+      hint: 'Isi persentase pada rekening yang ingin dipakai.',
+    );
     if (fields == null || !mounted || !active(generation)) return;
     final accounts = {
       for (final id in free.keys) id: ?parseGoalPercent(fields['share-$id']!),
@@ -59,13 +78,32 @@ extension _ServerSavingsGoal on _ServerPageState {
     if (accounts.isEmpty) {
       return warn('Isi persentase setidaknya satu rekening.');
     }
-    final amount = int.parse(fields['amount']!);
-    if (!await _review(context, 'Periksa target tabungan', [
-          info('Nama', fields['name']!),
-          info('Target', rp(amount)),
-          for (final MapEntry(key: id, value: value) in accounts.entries)
-            info(eligible[id]!, '${goalPercentText(value)}%'),
-        ]) ||
+    final ids = {...prior.keys, ...accounts.keys};
+    final changed = ids.where((id) => accounts[id] != prior[id]);
+    if (changed.isEmpty) return warn('Pembagian rekening belum diubah.');
+    final amount = existing == null ? int.parse(fields['amount']!) : null;
+    if (!await _review(
+          context,
+          existing == null
+              ? 'Periksa target tabungan'
+              : 'Periksa pembagian rekening',
+          [
+            info('Nama', existing?['name'] ?? fields['name']!),
+            info(
+              'Target',
+              amount != null
+                  ? rp(amount)
+                  : reportRupiah(reportCents(existing!['targetAmount'])),
+            ),
+            for (final id in changed)
+              info(
+                eligible[id] ?? 'Rekening tidak aktif',
+                existing == null
+                    ? '${goalPercentText(accounts[id]!)}%'
+                    : '${goalPercentText(prior[id] ?? 0)}% → ${goalPercentText(accounts[id] ?? 0)}%',
+              ),
+          ],
+        ) ||
         !mounted ||
         !active(generation) ||
         api.owner.scope != owner.scope) {
@@ -73,25 +111,39 @@ extension _ServerSavingsGoal on _ServerPageState {
     }
     await run(() async {
       try {
-        await api.exchange(
-          '/goals',
+        final result = await api.request(
+          goalId == null ? '/goals' : '/goals/$goalId',
+          method: goalId == null ? 'POST' : 'PATCH',
           body: {
-            'name': fields['name'],
-            'currencyCode': 'IDR',
-            'targetAmount': amount,
-            'accounts': [
-              for (final MapEntry(key: id, value: value) in accounts.entries)
-                {'accountId': id, 'sharePercent': value / 100},
-            ],
+            if (existing == null) ...{
+              'name': fields['name'],
+              'currencyCode': 'IDR',
+              'targetAmount': amount,
+            } else
+              'shareReview': {
+                'updatedAt': existing['updatedAt'],
+                'before': _goalShares(prior),
+              },
+            'accounts': _goalShares(accounts),
           },
         );
-        notice = 'Target tabungan tersimpan.';
+        if (result is! Json || result['id'] is! String) {
+          throw const Refusal(502);
+        }
+        notice = existing == null
+            ? 'Target tabungan tersimpan.'
+            : 'Pembagian rekening tersimpan.';
       } on Refusal catch (error) {
         if (error.status != 409) rethrow;
         notice = 'Alokasi rekening berubah. Buka kembali target untuk memeriksa jatah.';
       }
     });
   }
+
+  List<Json> _goalShares(Map<String, int> accounts) => [
+    for (final MapEntry(key: id, value: value) in accounts.entries)
+      {'accountId': id, 'sharePercent': value / 100},
+  ];
 
   Future<void> showSavingsGoal(String path, int generation) async {
     final goal = await api.exchange(path);
@@ -101,7 +153,12 @@ extension _ServerSavingsGoal on _ServerPageState {
     final current = goalCurrentCents(goal);
     final months = goalHistory(goal);
     final allocations = rowsOf(goal['accounts'] ?? const []);
-    await sheet<void>(
+    final editable =
+        const {'active', 'paused'}.contains(goal['status']) &&
+        goal['updatedAt'] is String &&
+        goal['id'] is String &&
+        allocations.every((a) => a['sharePercent'] is num);
+    final edit = await sheet<bool>(
       context,
       goal['name'],
       (c) => [
@@ -137,6 +194,11 @@ extension _ServerSavingsGoal on _ServerPageState {
               inset: 6,
             ),
         ],
+        if (editable)
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Ubah pembagian'),
+          ),
         gap(16),
         txt('Riwayat akhir bulan', 15, white, 650),
         gap(6),
@@ -173,5 +235,8 @@ extension _ServerSavingsGoal on _ServerPageState {
         ],
       ],
     );
+    if (edit == true && mounted && active(generation)) {
+      await saveSavingsGoal(existing: goal);
+    }
   }
 }

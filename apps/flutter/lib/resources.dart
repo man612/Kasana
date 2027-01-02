@@ -150,7 +150,7 @@ extension _Resources on _ServerPageState {
   }
 
   Future<void> createResource(_Family kind) async {
-    if (kind == _Family.goals) return createSavingsGoal();
+    if (kind == _Family.goals) return saveSavingsGoal();
     final day = dayOf(book.now);
     final needsBank = const [_Family.bills, _Family.budgets].contains(kind);
     if (needsBank && sources.isEmpty) return addAccount();

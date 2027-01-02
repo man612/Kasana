@@ -2,6 +2,12 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · ubah pembagian target tabungan
+
+Di rincian target aktif atau dijeda yang memakai persentase, **Ubah pembagian** meninjau bagian sebelum dan sesudah pada tiap rekening yang berubah. Server memeriksa versi target, pembagian sebelumnya, pemilik rekening dan jatah tersedia dalam satu transaksi. Permintaan ulang dengan hasil pembagian yang sudah cocok mengembalikan keadaan tersimpan.
+
+Analisis, enam uji widget 320 dan 393 dp, API sintetis, typecheck serta lint backend lulus. Uji dua sesi memeriksa perubahan 25% → 30,25%, konflik penulisan lama, pengulangan dengan versi hasil yang sama, penolakan akses pengguna lain dan saldo buku tetap Rp603. Berikutnya, catat riwayat peristiwa perubahan pembagian.
+
 ## Flutter · buat target tabungan dari beberapa rekening
 
 Di **Target tabungan → Tambah**, pilih pembagian dengan mengisi persentase pada rekening IDR yang diinginkan. Formulir menampilkan jatah setelah menghitung target aktif dan dijeda, menerima hingga dua desimal, lalu meninjau setiap bagian sebelum simpan. Server memeriksa batas 100% per rekening secara atomik. Rincian target menampilkan pembagian saat ini di samping riwayat saldo.
