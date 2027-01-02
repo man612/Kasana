@@ -1,5 +1,13 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · valuasi dan riwayat investasi privat
+
+Lanjutan dari [7e9463164](https://github.com/man612/Kasana/commit/7e9463164e144d449f712df0bb095e095d092b10). **Investasi privat** menampilkan nilai tercatat, biaya perolehan, distribusi, laba atau rugi, serta riwayat peristiwa IDR. API mengirim riwayat dan metrik dari pembacaan yang sama. Saat valuasi belum tersedia, layar memberi label pada estimasi biaya perolehan dikurangi distribusi.
+
+API sintetis memeriksa biaya Rp1.000,25, valuasi Rp150.000,125, distribusi Rp15.000, saldo rekening serta penolakan akses pengguna lain. Uji widget 320 dan 393 dp memeriksa presisi dan label peristiwa. Input valuasi dan peristiwa di Flutter masih terbuka.
+
+Typecheck backend menemukan penyempitan tipe perintah jadwal yang belum tepat. Pemeriksaan tipe lulus sesudah perbaikan, bersama empat uji API tagihan, uji API investasi, analisis Flutter dan lint berkas terkait.
+
 ## Flutter · perbandingan arus kas lokal dan CSV
 
 Lanjutan dari [7462621d7](https://github.com/man612/Kasana/commit/7462621d7c1b0305e7699ad758dfa21493d6152d). [CI pendorong kekayaan lulus](https://github.com/man612/Kasana/actions/runs/53220165566). Di **Analisis → Perbandingan arus kas**, tanggal pilihan dibandingkan dengan rentang sebelumnya yang sama panjang. Kelompok rekening, kategori dan pembayaran tetap tersedia. Hasil bisa disalin ke papan klip sebagai CSV setelah konfirmasi.

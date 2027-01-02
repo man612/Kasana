@@ -229,6 +229,55 @@ class _Fixture implements HttpClientAdapter {
         } else {
           result = [];
         }
+      case '/venture/deals':
+        result = [
+          {
+            'id': 'deal-privat',
+            'userId': 1,
+            'name': 'Seri uji',
+            'currencyCode': 'IDR',
+            'investmentDate': '2027-01-02',
+            'principal': '100000',
+          },
+          {
+            'id': 'other',
+            'userId': 1,
+            'name': 'Mata uang lain',
+            'currencyCode': 'USD',
+          },
+        ];
+      case '/venture/deals/deal-privat':
+        expectSync(options.uri.queryParameters, {
+          'includeEvents': 'true',
+          'includeMetrics': 'true',
+        });
+        result = {
+          'id': 'deal-privat',
+          'userId': 1,
+          'name': 'Seri uji',
+          'currencyCode': 'IDR',
+          'investmentDate': '2027-01-02',
+          'principal': '100000',
+          'platform': {'name': 'Platform uji'},
+          'metrics': {
+            'currentValue': '125000.125',
+            'costBasis': '100000',
+            'totalDistributions': '0',
+            'pnlAbsolute': '25000.125',
+          },
+          'events': [
+            {
+              'dealId': 'deal-privat',
+              'userId': 1,
+              'currencyCode': 'IDR',
+              'eventDate': '2027-01-03',
+              'type': 'nav_update',
+              'cashFlowMode': 'none',
+              'navAfter': '125000.125',
+              'notes': 'Nilai penutupan uji',
+            },
+          ],
+        };
       case '/stats/net-worth-history':
         if (wealthReport) {
           result = {
@@ -991,6 +1040,39 @@ void main() {
       expect(t.takeException(), isNull);
     });
     for (final width in [320, 393]) {
+      testWidgets('Valuasi dan peristiwa investasi privat di $width dp', (
+        t,
+      ) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: _Fixture(),
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        await choose('Masuk');
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Investasi privat');
+        expect(find.text('Mata uang lain'), findsNothing);
+        await choose('Seri uji');
+        expect(find.text('Rp125.000,125'), findsNWidgets(2));
+        expect(find.text('Rp25.000,125'), findsOneWidget);
+        expect(find.text('Pembaruan valuasi'), findsOneWidget);
+        expect(find.textContaining('Tanpa arus kas'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
       testWidgets('Rentang dan pendorong kekayaan di $width dp', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);

@@ -144,7 +144,8 @@ Jika satu perintah yang disetujui belum memiliki bukti, pilih **Coba otomatis hi
 
 Di **Rencana, aset dan pengaturan**, [menu tambahan](lib/organizer.dart) meminta konfirmasi sebelum menyimpan. Perubahan ini tidak memakai antrean transaksi. Setelah gangguan jaringan, muat ulang dan periksa hasil sebelum mengulangi.
 
-- Tambah penerima atau ubah namanya dari 200 penerima pertama. Buat platform dan catat modal investasi privat IDR pada hari ini. Ini tidak mendebit rekening. Nilai pasar dan imbal hasil belum dihitung.
+- Tambah penerima atau ubah namanya dari 200 penerima pertama. Buat platform dan catat modal investasi privat IDR pada hari ini. Modal dicatat tanpa debit rekening.
+- Buka **Investasi privat** untuk melihat nilai tercatat, biaya perolehan, distribusi, laba atau rugi dan riwayat peristiwa. Layar menandai estimasi jika belum ada valuasi. Riwayat dan ringkasan mengikuti pembacaan server yang sama.
 - Buat pelacak berbatas rupiah, buka lagi dan tambahkan transaksi. Periksa pemasukan dan pengeluaran dari server. Kelompok memerlukan minimal dua transaksi. Keduanya menawarkan transaksi pribadi selain transfer pada halaman pertama jurnal tanpa filter.
 - Buat aturan kategori menurut kata di catatan pengeluaran. Pratinjau menampilkan hingga lima contoh. Buka kembali aturan untuk mengaktifkan atau menonaktifkannya. Aturan hanya berlaku pada [transaksi yang memenuhi syarat](../../packages/backend/src/services/transaction-automations/eligibility.ts). Entri manual dikecualikan. LAJUR tidak menerapkan aturan ke riwayat.
 - **Periksa mutasi** menampilkan kandidat transfer dengan selisih nominal, transaksi tertunda, riwayat rekonsiliasi dan kelompok impor dari API server. Daftar dibatasi 30 hasil per tampilan. Tidak ada penggabungan otomatis atau perubahan saldo.

@@ -20,6 +20,12 @@ const getVentureDealImpl = async ({ userId, dealId, includeEvents = false }: Get
         { model: Currencies, as: 'currency' },
         ...(includeEvents ? [{ model: VentureEvents, as: 'events' }] : []),
       ],
+      ...(includeEvents && {
+        order: [
+          [{ model: VentureEvents, as: 'events' }, 'eventDate', 'ASC'],
+          [{ model: VentureEvents, as: 'events' }, 'createdAt', 'ASC'],
+        ],
+      }),
     }),
     message: 'Venture deal not found',
   });

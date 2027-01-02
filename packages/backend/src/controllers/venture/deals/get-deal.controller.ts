@@ -2,6 +2,7 @@ import { booleanQuery, recordId } from '@common/lib/zod/custom-types';
 import { createController } from '@controllers/helpers/controller-factory';
 import { serializeVentureDeal } from '@root/serializers';
 import { getVentureDeal } from '@services/venture/deals/get.service';
+import { computeDealMetrics } from '@services/venture/metrics/get-deal-metrics.service';
 import { z } from 'zod';
 
 export default createController(
@@ -10,6 +11,7 @@ export default createController(
     query: z
       .object({
         includeEvents: booleanQuery().optional(),
+        includeMetrics: booleanQuery().optional(),
       })
       .optional(),
   }),
@@ -17,8 +19,16 @@ export default createController(
     const deal = await getVentureDeal({
       userId: user.id,
       dealId: params.id,
-      includeEvents: query?.includeEvents,
+      includeEvents: query?.includeEvents || query?.includeMetrics,
     });
-    return { data: serializeVentureDeal(deal) };
+    const data = serializeVentureDeal(deal);
+    if (!query?.includeMetrics) return { data };
+    return {
+      data: {
+        ...data,
+        events: query.includeEvents ? data.events : undefined,
+        metrics: computeDealMetrics({ deal, events: deal.events ?? [] }),
+      },
+    };
   },
 );

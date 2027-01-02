@@ -1,4 +1,5 @@
 import { VentureDealMetricsModel } from '@bt/shared/types';
+import type VentureDeals from '@models/venture/venture-deals.model';
 import VentureEvents from '@models/venture/venture-events.model';
 import { withTransaction } from '@services/common/with-transaction';
 import Big from 'big.js';
@@ -16,15 +17,15 @@ interface GetDealMetricsParams {
   asOfDate?: Date;
 }
 
-const getDealMetricsImpl = async ({
-  userId,
-  dealId,
+export function computeDealMetrics({
+  deal,
+  events,
   asOfDate = new Date(),
-}: GetDealMetricsParams): Promise<VentureDealMetricsModel> => {
-  const deal = await findVentureDealOrThrow({ id: dealId, userId });
-
-  const events = await VentureEvents.findAll({ where: { dealId } });
-
+}: {
+  deal: VentureDeals;
+  events: VentureEvents[];
+  asOfDate?: Date;
+}): VentureDealMetricsModel {
   const costBasis = computeCostBasis({
     dealPrincipal: deal.principal.toDecimalString(10),
     dealEntryFee: deal.entryFee.toDecimalString(10),
@@ -58,6 +59,12 @@ const getDealMetricsImpl = async ({
     dpi,
     irr,
   };
-};
+}
 
-export const getDealMetrics = withTransaction(getDealMetricsImpl);
+export const getDealMetrics = withTransaction(
+  async ({ userId, dealId, asOfDate = new Date() }: GetDealMetricsParams) => {
+    const deal = await findVentureDealOrThrow({ id: dealId, userId });
+    const events = await VentureEvents.findAll({ where: { dealId } });
+    return computeDealMetrics({ deal, events, asOfDate });
+  },
+);

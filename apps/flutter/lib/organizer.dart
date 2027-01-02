@@ -87,21 +87,76 @@ extension _Organizer on _ServerPageState {
           info('Nama baru', edit['name']!),
         ], method: section == Collection.payees ? 'PATCH' : 'PUT');
       case Collection.deals:
-        await sheet<void>(
-          context,
-          name,
-          (c) => [
-            info('Tanggal investasi', choice['investmentDate']),
-            info('Platform', choice['platform']?['name'] ?? '—'),
-            info('Modal', _principal(choice)),
-            txt(
-              'Modal awal tidak menunjukkan nilai pasar sekarang.',
-              13,
-              muted,
-            ),
-          ],
-        );
+        await showVentureDeal(choice['id']);
     }
+  }
+
+  Future<void> showVentureDeal(String id) async {
+    final generation = _generation;
+    final deal = await VentureDealView.load(book, id);
+    if (!mounted || !active(generation)) return;
+    await sheet<void>(
+      context,
+      deal.name,
+      (c) => [
+        txt('Nilai tercatat', 13, muted),
+        figure(deal.value, 28),
+        if (!deal.valued)
+          txt('Estimasi dari biaya perolehan dan distribusi.', 13, lemon),
+        gap(10),
+        info('Biaya perolehan', deal.cost, inset: 6),
+        info('Distribusi bersih', deal.distributions, inset: 6),
+        info('Laba atau rugi', deal.result, inset: 6),
+        gap(12),
+        info('Modal awal', deal.principal, inset: 6),
+        info('Tanggal investasi', dateLabel(deal.date), inset: 6),
+        info('Platform', deal.platform, inset: 6),
+        gap(14),
+        txt('Peristiwa investasi', 16, white, 650),
+        if (deal.events.isEmpty) txt('Belum ada peristiwa.', 13, muted),
+        for (final event in deal.events.reversed) ...[
+          gap(10),
+          group(
+            [
+              txt(
+                switch (event.kind) {
+                  'initial_investment' => 'Investasi awal',
+                  'capital_call' => 'Tambahan modal',
+                  'capital_refund' => 'Pengembalian modal',
+                  'distribution' => 'Distribusi',
+                  'nav_update' => 'Pembaruan valuasi',
+                  'exit' => 'Divestasi',
+                  'writedown' => 'Penurunan nilai',
+                  'fee_payment' => 'Biaya investasi',
+                  _ => 'Peristiwa lain',
+                },
+                14,
+                white,
+                620,
+              ),
+              gap(4),
+              txt(
+                '${dateLabel(event.date)} · ${switch (event.mode) {
+                  'linked' => 'Tertaut ke jurnal',
+                  'out_of_wallet' => 'Di luar buku',
+                  _ => 'Tanpa arus kas',
+                }}',
+                12,
+                muted,
+              ),
+              if (event.gross case final gross?) info('Bruto', gross, inset: 6),
+              if (event.net case final net?) info('Bersih', net, inset: 6),
+              if (event.value case final value?)
+                info('Nilai setelah peristiwa', value, inset: 6),
+              if (event.notes case final notes? when notes.isNotEmpty)
+                txt(notes),
+            ],
+            color: raised,
+            pad: 12,
+          ),
+        ],
+      ],
+    );
   }
 
   String _principal(Json row) {

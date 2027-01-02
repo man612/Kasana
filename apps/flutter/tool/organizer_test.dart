@@ -3,6 +3,7 @@ import 'package:lajur/data/organizer.dart';
 import 'package:lajur/data/session.dart';
 import 'package:lajur/data/server_book.dart';
 import 'package:lajur/data/reviewed.dart';
+import 'package:lajur/data/venture.dart';
 import 'package:uuid/uuid.dart';
 
 import '../test/reviewed_test.dart' show Memory;
@@ -134,10 +135,51 @@ void main() {
         (await Collection.platforms.load(api)).single['id'],
         platform['id'],
       );
-      await api.exchange(
+      final deal = await api.exchange(
         '/venture/deals',
         body: privateDeal('Seri A', '123000', platform['id'], b.now),
       );
+      final dealId = deal['id'] as String;
+      final before = await VentureDealView.load(await load(), dealId);
+      expect(before.valued, false);
+      expect(before.value, 'Rp123.000');
+      expect(before.events, isEmpty);
+      final day = dayOf(b.now);
+      for (final draft in [
+        {'type': 'initial_investment', 'cashFlowMode': 'out_of_wallet'},
+        {
+          'type': 'fee_payment',
+          'cashFlowMode': 'out_of_wallet',
+          'grossAmount': '1000.25',
+        },
+        {
+          'type': 'nav_update',
+          'cashFlowMode': 'none',
+          'navAfter': '150000.125',
+        },
+        {
+          'type': 'distribution',
+          'cashFlowMode': 'out_of_wallet',
+          'grossAmount': '15000',
+        },
+      ]) {
+        await api.exchange(
+          '/venture/deals/$dealId/events',
+          body: {...draft, 'eventDate': day},
+        );
+      }
+      final position = await VentureDealView.load(await load(), dealId);
+      expect(position.valued, true);
+      expect(position.value, 'Rp150.000,125');
+      expect(position.cost, 'Rp124.000,25');
+      expect(position.distributions, 'Rp15.000');
+      expect(position.result, 'Rp40.999,875');
+      expect(position.events.map((e) => e.kind), [
+        'initial_investment',
+        'fee_payment',
+        'nav_update',
+        'distribution',
+      ]);
       expect(
         principalOf((await Collection.deals.load(api)).single['principal']),
         123000,
@@ -180,6 +222,10 @@ void main() {
       expect((await load()).total, 98000);
       final other = connect();
       await register(other);
+      await expectLater(
+        VentureDealView.load(await ServerBook.load(other), dealId),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
+      );
       for (final kind in Collection.values) {
         expect(await kind.load(other), isEmpty, reason: kind.name);
       }
