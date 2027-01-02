@@ -8,6 +8,8 @@ Lanjutan dari [a952dc852](https://github.com/man612/Kasana/commit/a952dc852df941
 
 Dua skenario API sintetis lulus. Uji menolak anggota yang berbeda, perubahan komposisi batas lokal dengan total sama, dan penulisan dari tinjauan lama setelah perubahan sesi kedua. Batas Rp33.000 dan Rp24.000 menghasilkan Rp57.000 di server dengan saldo Rp100.000. Kedua uji widget [320 dp](review-flutter-indonesia/anggaran/320-batas-gabungan.png) dan [393 dp](review-flutter-indonesia/anggaran/393-batas-gabungan.png) mencakup penciptaan, arah penyalinan dan tinjauan. Analisis Flutter, typecheck dan lint backend terkait lulus.
 
+Kode fitur [22d23f82d](https://github.com/man612/Kasana/commit/22d23f82d5f9b2cd84e2757fd93c0700eebef66c) lulus analisis dan 146 tes Flutter host. [CI](https://github.com/man612/Kasana/actions/runs/53299589593) meluluskan build web, build APK ARM64, dan verifikasi tanda tangan debug. Digest arsip dan checksum [APK uji](https://github.com/man612/Kasana/actions/runs/53299589593/artifacts/18467201146) cocok. APK memuat SQLCipher ARM64. SHA-256 APK `5ba8d6f022da633b0a8db6b8b6899dde79ae5562a923f7f1ab7edbfa505bbe80`.
+
 Berikutnya, lanjutkan fungsi pada matriks. Batas total lintas buku perlu kontrak tersendiri karena server saat ini menyimpan batas per kategori. Penyempurnaan riwayat target, inventaris dan koreksi jadwal kompleks masih terbuka.
 
 ## Jeda Yasman · mandat sesi penerus
