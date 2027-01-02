@@ -93,6 +93,8 @@ class _Fixture implements HttpClientAdapter {
   int posts = 0;
   int accountDetailReads = 0;
   bool comparisonArchived = false;
+  bool goalAllocation = false;
+  int goalWrites = 0;
   int lookups = 0;
   int checks = 0;
   List<Json>? Function(List<String>)? batch;
@@ -195,15 +197,19 @@ class _Fixture implements HttpClientAdapter {
         result = {'currencyCode': 'IDR'};
       case '/accounts':
         result = [
-          for (final id in [1, 2])
+          for (final id in [1, 2, if (goalAllocation) 3])
             {
               'id': 'a$id',
-              'userId': id,
+              'userId': id == 2 ? 2 : 1,
               'status': 'active',
               'currencyCode': 'IDR',
               'type': 'system',
               'accountCategory': 'cash',
-              'name': id == 1 ? 'Tunai' : 'Rahasia',
+              'name': switch (id) {
+                1 => 'Tunai',
+                3 => 'Tabungan',
+                _ => 'Rahasia',
+              },
               'currentBalance': balance,
             },
           if (vehicleCents != null) vehicleAccount,
@@ -251,12 +257,33 @@ class _Fixture implements HttpClientAdapter {
         vehicleCents = 1190000;
         result = {'transaction': vehicleChange};
       case '/goals':
+        if (options.method == 'POST') {
+          expectSync(goalAllocation, true);
+          expectSync(options.data, {
+            'name': 'Dana sekolah',
+            'currencyCode': 'IDR',
+            'targetAmount': 80000,
+            'accounts': [
+              {'accountId': 'a1', 'sharePercent': 25.5},
+              {'accountId': 'a3', 'sharePercent': 40},
+            ],
+          });
+          goalWrites++;
+          result = {'id': 'new-goal'};
+          break;
+        }
         result = [
           {
             'id': 'target',
             'name': 'Dana darurat',
             'currencyCode': 'IDR',
             'targetAmount': 500,
+            if (goalAllocation) ...{
+              'status': 'paused',
+              'accounts': [
+                {'accountId': 'a1', 'sharePercent': 30.25},
+              ],
+            },
           },
           {
             'id': 'empty',
@@ -270,6 +297,17 @@ class _Fixture implements HttpClientAdapter {
             'currencyCode': 'USD',
             'targetAmount': 20,
           },
+          if (goalAllocation)
+            {
+              'id': 'archived',
+              'name': 'Target arsip',
+              'currencyCode': 'IDR',
+              'targetAmount': 100,
+              'status': 'archived',
+              'accounts': [
+                {'accountId': 'a3', 'sharePercent': 100},
+              ],
+            },
         ];
       case '/goals/target':
         expectSync(options.method, 'GET');
@@ -2392,6 +2430,65 @@ void main() {
         expect(fixture.mileage, 0);
         expect(fixture.valuationWrites, 1);
         expect(t.takeException(), isNull);
+      });
+      testWidgets('Target tabungan beberapa rekening di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()..goalAllocation = true;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> type(String field, String value) async {
+          final target = find.byKey(ValueKey('remote-$field'));
+          await t.ensureVisible(target);
+          await t.enterText(target, value);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> fill({bool checkLimit = false}) async {
+          await choose('Rencana, aset dan pengaturan');
+          await choose('Target tabungan');
+          await choose('Tambah');
+          expect(find.text('Tunai (maks. 69,75%)'), findsOneWidget);
+          expect(find.text('Tabungan (maks. 100%)'), findsOneWidget);
+          await type('name', 'Dana sekolah');
+          await type('amount', '80000');
+          await type('share-a3', '40');
+          if (checkLimit) {
+            await type('share-a1', '70');
+            await choose('Periksa');
+            expect(find.textContaining('Isi hingga 69,75%'), findsOneWidget);
+            expect(fixture.goalWrites, 0);
+          }
+          await type('share-a1', '25,5');
+          await choose('Periksa');
+          expect(find.text('Periksa target tabungan'), findsOneWidget);
+          expect(find.text('25,50%'), findsOneWidget);
+          expect(find.text('40%'), findsOneWidget);
+        }
+
+        await choose('Masuk');
+        await fill(checkLimit: true);
+        await choose('Kembali');
+        expect(fixture.goalWrites, 0);
+        await fill();
+        await choose('Simpan');
+        expect(fixture.goalWrites, 1);
+        expect(fixture.balance, 50000);
       });
       testWidgets('Riwayat target tabungan di $width dp', (t) async {
         t.view.devicePixelRatio = 1;

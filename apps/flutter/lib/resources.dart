@@ -150,24 +150,15 @@ extension _Resources on _ServerPageState {
   }
 
   Future<void> createResource(_Family kind) async {
+    if (kind == _Family.goals) return createSavingsGoal();
     final day = dayOf(book.now);
-    final needsBank = const [
-      _Family.goals,
-      _Family.bills,
-      _Family.budgets,
-    ].contains(kind);
+    final needsBank = const [_Family.bills, _Family.budgets].contains(kind);
     if (needsBank && sources.isEmpty) return addAccount();
     final fields = {
       'name': const _Field('Nama'),
       if (needsBank) 'account': _Field('Rekening', choices: sources),
-      if (const [
-        _Family.bills,
-        _Family.debts,
-        _Family.goals,
-        _Family.vehicles,
-      ].contains(kind))
+      if (const [_Family.bills, _Family.debts, _Family.vehicles].contains(kind))
         'amount': _Field(switch (kind) {
-          _Family.goals => 'Target (Rp)',
           _Family.debts => 'Pokok awal (Rp)',
           _Family.vehicles => 'Harga beli (Rp)',
           _ => 'Nominal (Rp)',
@@ -221,14 +212,7 @@ extension _Resources on _ServerPageState {
           calendar: kind == _Family.bills ? book.now : null,
         ),
     };
-    final v = await _form(
-      context,
-      kind.title,
-      fields,
-      hint: kind == _Family.goals
-          ? 'Target mengikuti 100% saldo rekening terpilih. Tidak ada dana yang dipindahkan.'
-          : null,
-    );
+    final v = await _form(context, kind.title, fields);
     if (v == null || !mounted) return;
     final amount = int.tryParse(v['amount'] ?? '');
     final rate = annualRate(v['rate'] ?? '0');
@@ -260,13 +244,6 @@ extension _Resources on _ServerPageState {
           'interestRate': rate / 10000,
           'termMonths': int.parse(v['term']!),
           'startDate': date,
-        },
-        _Family.goals => {
-          'currencyCode': 'IDR',
-          'targetAmount': amount,
-          'accounts': [
-            {'accountId': v['account'], 'sharePercent': 100},
-          ],
         },
         _Family.investments => {'displayCurrencyCode': 'IDR'},
         _Family.vehicles => {

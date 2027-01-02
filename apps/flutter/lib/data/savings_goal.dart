@@ -2,6 +2,39 @@ import '../book.dart' show parseCalendarDate;
 import 'reviewed.dart';
 import 'wealth.dart' show reportCents;
 
+const goalPercentLimit = 10000;
+
+int? parseGoalPercent(String input) {
+  final match = RegExp(r'^(\d{1,3})(?:[,.](\d{1,2}))?$').firstMatch(input);
+  if (match == null) return null;
+  final value =
+      int.parse(match[1]!) * 100 + int.parse((match[2] ?? '').padRight(2, '0'));
+  return value > 0 && value <= goalPercentLimit ? value : null;
+}
+
+String goalPercentText(int hundredths) {
+  final fraction = hundredths % 100;
+  return '${hundredths ~/ 100}'
+      '${fraction == 0 ? '' : ',${fraction.toString().padLeft(2, '0')}'}';
+}
+
+Map<String, int> heldGoalShares(List<Json> goals) {
+  final held = <String, int>{};
+  for (final goal in goals) {
+    if (goal['status'] != 'active' && goal['status'] != 'paused') continue;
+    for (final share in (goal['accounts'] as List).cast<Json>()) {
+      if (share['sharePercent'] == null) continue;
+      final id = share['accountId'] as String;
+      held.update(
+        id,
+        (prior) => prior + reportCents(share['sharePercent']),
+        ifAbsent: () => reportCents(share['sharePercent']),
+      );
+    }
+  }
+  return held;
+}
+
 int? goalCurrentCents(Json goal) => switch (goal['insights']) {
   {'baseCurrencyCode': 'IDR', 'currentValue': final value} => reportCents(
     value,

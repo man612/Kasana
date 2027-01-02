@@ -2,11 +2,17 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · buat target tabungan dari beberapa rekening
+
+Di **Target tabungan → Tambah**, pilih pembagian dengan mengisi persentase pada rekening IDR yang diinginkan. Formulir menampilkan jatah setelah menghitung target aktif dan dijeda, menerima hingga dua desimal, lalu meninjau setiap bagian sebelum simpan. Server memeriksa batas 100% per rekening secara atomik. Rincian target menampilkan pembagian saat ini di samping riwayat saldo.
+
+Analisis dan empat uji widget 320 serta 393 dp lulus. Uji API sintetis memeriksa alokasi dua rekening, penolakan jatah melebihi kapasitas sebesar 0,01%, riwayat saldo dan pemisahan pemilik. Berikutnya, tambahkan perubahan pembagian dengan versi yang ditinjau. Riwayat peristiwa perubahan pembagian masih terbuka.
+
 ## Flutter · bandingkan saldo rekening antar buku
 
 Di **Rekening dan akses → Bandingkan saldo antar buku**, pilih satu rekening perangkat dan satu rekening biasa IDR milik sendiri di server. Ringkasan menampilkan selisih saldo tercatat dan memerinci bagian dari saldo awal serta mutasi bersih. Rekening server dibaca ulang saat dipilih. Perbandingan bersifat baca-saja.
 
-Uji widget 320 dan 393 dp memeriksa selisih Rp1.000 dari saldo awal Rp4.000,25 dan mutasi bersih −Rp3.000,25. Rekening yang diarsipkan setelah daftar dimuat ditolak. API sintetis memeriksa saldo awal Rp50.000, saldo tercatat Rp48.750 dan penolakan akses pengguna lain. Berikutnya, lanjutkan pembagian target tabungan server ke beberapa rekening.
+Uji widget 320 dan 393 dp memeriksa selisih Rp1.000 dari saldo awal Rp4.000,25 dan mutasi bersih −Rp3.000,25. Rekening yang diarsipkan setelah daftar dimuat ditolak. API sintetis memeriksa saldo awal Rp50.000, saldo tercatat Rp48.750 dan penolakan akses pengguna lain. Semua 156 uji Flutter host lulus untuk revisi perbandingan saldo. Berikutnya, lanjutkan pembagian target tabungan server ke beberapa rekening.
 
 ## Flutter · perpanjang cicilan yang sudah selesai
 

@@ -5,6 +5,7 @@ class _Field {
   final DateTime? calendar;
   final String? Function(String)? validate;
   final Map<String, String>? choices;
+  final TextInputType? keyboard;
   final bool numeric, optional, multiline, allowZero;
   const _Field(
     this.label, {
@@ -12,6 +13,7 @@ class _Field {
     this.calendar,
     this.validate,
     this.choices,
+    this.keyboard,
     this.numeric = false,
     this.allowZero = false,
     this.optional = false,
@@ -100,7 +102,8 @@ Future<Map<String, String>?> _form(
                           ? face(23, c: muted)
                           : null,
                     ),
-                    keyboardType: f.numeric ? TextInputType.number : null,
+                    keyboardType:
+                        f.keyboard ?? (f.numeric ? TextInputType.number : null),
                     inputFormatters: f.numeric
                         ? [
                             FilteringTextInputFormatter.digitsOnly,

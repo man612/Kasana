@@ -223,6 +223,23 @@ void main() {
       },
     );
     final path = '/goals/${goal['id']}';
+    final used = heldGoalShares(rowsOf(await api.request('/goals')));
+    expect(used, {a: 2500, b: 5000});
+    final shares = [
+      {'accountId': a, 'sharePercent': 75.01},
+      {'accountId': b, 'sharePercent': 50},
+    ];
+    final excessive = {
+      'name': 'Target berlebih',
+      'currencyCode': 'IDR',
+      'targetAmount': 600,
+      'accounts': shares,
+    };
+    await expectLater(
+      api.exchange('/goals', body: excessive),
+      throwsA(isA<Refusal>().having((e) => e.status, 'status', 409)),
+    );
+    expect(heldGoalShares(rowsOf(await api.request('/goals'))), used);
     final today = DateTime.parse(goal['insights']['input']['today']);
     DateTime earlier(int months) =>
         DateTime.utc(today.year, today.month - months, 10, 9);
