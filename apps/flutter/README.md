@@ -102,9 +102,9 @@ Flutter hanya menerima format tautan Better Auth dari origin HTTPS yang dikonfig
 
 ### Selaraskan batas kategori
 
-Di Buku server → Rencana, aset dan pengaturan → Anggaran kategori, pilih rencana dan periode lalu **Selaraskan batas**. Pasangkan dulu semua rekening rencana di Salin otomatis. Gunakan rencana kategori IDR satu bulan kalender penuh dengan zona buku lokal. Baris harus berisi satu kategori bawaan yang sama pada semua pasangan.
+Di Buku server → Rencana, aset dan pengaturan → Anggaran kategori, pilih rencana dan periode lalu **Selaraskan batas**. Pasangkan dulu semua rekening rencana di Salin otomatis. Gunakan rencana kategori IDR satu bulan kalender penuh dengan zona buku lokal. Baris yang ditinjau berisi kategori bawaan yang cocok pada semua pasangan. **Tambah gabungan** membuat satu baris dari beberapa kategori dan memakai awal periode yang dipilih.
 
-Pilih **Ke server** atau **Ke perangkat**. Periksa total kategori yang cocok dan nilai sebelumnya. Hanya batas positif yang berbeda untuk bulan tersebut yang disalin setelah persetujuan. Nilai kosong tidak menghapus batas. Saldo, batas total dan periode lain tetap. Jika data berubah, buka kembali periode untuk memeriksa ulang. Penyuntingan manual satu baris tetap tersedia.
+Pilih **Ke server** atau **Ke perangkat**. Periksa total kategori yang cocok dan nilai sebelumnya. Hanya batas positif yang berbeda untuk bulan tersebut yang disalin setelah persetujuan. Untuk baris gabungan, **Ke server** menyalin jumlah setelah semua kategori tersebut memiliki batas lokal positif. **Ke perangkat** menawarkan baris satu kategori. Jika data berubah, buka kembali periode untuk memeriksa ulang. Penyuntingan manual satu baris tetap tersedia.
 
 ### Pinjaman dan cicilan
 

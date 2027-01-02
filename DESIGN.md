@@ -1,5 +1,9 @@
 # LAJUR. · Keputusan desain Yasman
 
+## Draf Flutter · batas anggaran gabungan
+
+Baris gabungan menempatkan nama dan batas tiap kategori di samping jumlah yang akan dikirim. Pemilih arah dan ringkasan tujuan mengikuti rancangan penyalinan anggaran. Tangkapan sintetis [320 dp](docs/review-flutter-indonesia/anggaran/320-batas-gabungan.png) dan [393 dp](docs/review-flutter-indonesia/anggaran/393-batas-gabungan.png).
+
 ## Draf Flutter · kontribusi investasi tercatat
 
 Setoran bersih menjadi angka utama. Daftar periode mengikuti urutan terbaru, lalu rincian menampilkan sisa pemasukan dan nominal setiap portofolio rata kanan. Lihat bukti sintetis [320 dp](docs/review-flutter-indonesia/kontribusi-investasi/320-kontribusi.png) dan [393 dp](docs/review-flutter-indonesia/kontribusi-investasi/393-kontribusi.png).

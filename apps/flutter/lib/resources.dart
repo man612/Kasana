@@ -393,6 +393,7 @@ extension _Resources on _ServerPageState {
   }
 
   Future<void> budgetLines(String planId) async {
+    final generation = _generation;
     final path = '/budget-plans/$planId';
     final periods = rowsOf(await api.request('$path/periods'));
     if (!mounted) return;
@@ -403,13 +404,17 @@ extension _Resources on _ServerPageState {
     final base = '$path/periods/${periods[i]['id']}';
     final lines = rowsOf((await api.exchange(base))['lines']);
     if (!mounted) return;
-    final pick = await options(context, 'Sisa anggaran', [
+    final actions = [
       'Tambah kategori',
+      'Tambah gabungan',
       if (bridge != null) 'Selaraskan batas',
+    ];
+    final pick = await options(context, 'Sisa anggaran', [
+      ...actions,
       for (final line in lines)
         '${line['name']} · ${rp(rupiah(line['available']))}',
     ], -1);
-    if (!mounted || pick == null) return;
+    if (!mounted || pick == null || !active(generation)) return;
     if (pick == 0) {
       final v = await _form(context, 'Tambah kategori', {
         'id': _Field('Kategori', choices: labels),
@@ -426,10 +431,13 @@ extension _Resources on _ServerPageState {
         });
       }
     } else {
-      if (bridge != null && pick == 1) {
+      if (pick == 1) {
+        return addBudgetGroup(path, periods[i]['startDate'], generation);
+      }
+      if (pick < actions.length) {
         return reviewLimits(planId, periods[i]['id']);
       }
-      final line = lines[pick - (bridge == null ? 1 : 2)];
+      final line = lines[pick - actions.length];
       final v = await _form(context, line['name'], {
         'value': const _Field('Batas periode (Rp)', numeric: true),
       }, submit: 'Simpan batas');
@@ -443,5 +451,63 @@ extension _Resources on _ServerPageState {
         });
       }
     }
+  }
+
+  Future<void> addBudgetGroup(String path, String start, int generation) async {
+    final choices = labels;
+    final selected = <String>{};
+    final ids = await sheet<List<String>>(
+      context,
+      'Kategori gabungan',
+      (c) => [
+        StatefulBuilder(
+          builder: (context, update) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final entry in choices.entries)
+                CheckboxListTile(
+                  title: txt(entry.value, 14),
+                  value: selected.contains(entry.key),
+                  onChanged: (checked) => update(() {
+                    if (checked == true) {
+                      selected.add(entry.key);
+                    } else {
+                      selected.remove(entry.key);
+                    }
+                  }),
+                ),
+              LajurAction(
+                'Periksa gabungan',
+                selected.length < 2
+                    ? null
+                    : () => Navigator.pop(c, selected.toList()),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (!mounted || !active(generation) || ids == null) return;
+    final form = await _form(
+      context,
+      'Tinjau gabungan',
+      {
+        'name': _Field(
+          'Nama batas',
+          validate: (name) =>
+              name.length > 200 ? 'Nama maksimal 200 karakter.' : null,
+        ),
+      },
+      hint:
+          '${ids.map((id) => choices[id]!).join(' · ')}\nBerlaku mulai ${dateLabel(DateTime.parse(start))}.',
+      submit: 'Simpan gabungan',
+    );
+    if (!mounted || !active(generation) || form == null) return;
+    await run(() async {
+      await api.request(
+        '$path/lines',
+        body: {'name': form['name'], 'categoryIds': ids, 'activeFrom': start},
+      );
+    });
   }
 }

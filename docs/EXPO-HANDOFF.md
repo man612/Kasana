@@ -2,6 +2,14 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · selaraskan batas anggaran gabungan
+
+Lanjutan dari [a952dc852](https://github.com/man612/Kasana/commit/a952dc852df941610693cf14309eb688c2e3e5e7). **Anggaran kategori → Tambah gabungan** meninjau anggota dan periode efektif sebelum membuat baris server. **Selaraskan batas → Ke server** menjumlahkan batas lokal positif untuk kategori yang dipasangkan di semua rekening rencana. Pengiriman gabungan memakai nama dan keanggotaan baris yang ditinjau. **Ke perangkat** menawarkan penyalinan untuk baris satu kategori.
+
+Dua skenario API sintetis lulus. Uji menolak anggota yang berbeda, perubahan komposisi batas lokal dengan total sama, dan penulisan dari tinjauan lama setelah perubahan sesi kedua. Batas Rp33.000 dan Rp24.000 menghasilkan Rp57.000 di server dengan saldo Rp100.000. Kedua uji widget [320 dp](review-flutter-indonesia/anggaran/320-batas-gabungan.png) dan [393 dp](review-flutter-indonesia/anggaran/393-batas-gabungan.png) mencakup penciptaan, arah penyalinan dan tinjauan. Analisis Flutter, typecheck dan lint backend terkait lulus.
+
+Berikutnya, lanjutkan fungsi pada matriks. Batas total lintas buku perlu kontrak tersendiri karena server saat ini menyimpan batas per kategori. Penyempurnaan riwayat target, inventaris dan koreksi jadwal kompleks masih terbuka.
+
 ## Jeda Yasman · mandat sesi penerus
 
 Yasman meminta menutup sesi setelah tahap pengurutan aturan kategori teruji, tersimpan dan terverifikasi di GitHub. Saat Yasman memakai **`lanjut lajur paling baru`**, aktifkan Codex Goals pada thread penerus dan jalankan prosedur [AGENTS.md](../AGENTS.md). Gunakan HEAD remote terbaru, periksa [CI cabang Flutter](https://github.com/man612/Kasana/actions/workflows/flutter-indonesia.yml?query=branch%3Aproduct%2Fflutter-indonesia), lalu lanjutkan penyelarasan antar buku dan sisa fungsi yang relevan pada matriks. Kerjakan rombak UI/UX setelah fase fungsi mengikuti [DESIGN.md](../DESIGN.md). Penyempurnaan riwayat target, inventaris umum, perluasan anggaran dan koreksi jadwal kompleks masih terbuka.

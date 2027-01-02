@@ -1,24 +1,39 @@
 part of 'bridge.dart';
 
 class LimitPair {
-  final int category, local, remote;
-  final String id, name, categoryId, source;
+  final int remote;
+  final String id, name, source;
+  final Map<int, String> _ids;
+  final Map<int, int> localLimits;
   LimitPair._(
-    this.category,
-    this.local,
     this.remote,
     this.id,
     this.name,
-    this.categoryId,
     this.source,
+    this._ids,
+    this.localLimits,
   );
 
-  bool canCopy(bool upload) => local != remote && (upload ? local : remote) > 0;
+  int get category => _ids.keys.first;
+  int get local => localLimits.values.fold(0, (sum, limit) => sum + limit);
+  bool get grouped => _ids.length > 1;
+  bool get hasLocalLimits =>
+      localLimits.values.every((value) => value > 0) && local <= maxValue;
+
+  bool canCopy(bool upload) =>
+      local != remote && (upload ? hasLocalLimits : !grouped && remote > 0);
   Json get _review => {
     'lineId': id,
     'name': name,
-    'categoryId': categoryId,
-    'key': _supported[category],
+    if (grouped)
+      'members': [
+        for (final e in _ids.entries)
+          {'categoryId': e.value, 'key': _supported[e.key]},
+      ]
+    else ...{
+      'categoryId': _ids[category],
+      'key': _supported[category],
+    },
     'source': source,
     'before': remote,
     'amount': local,
@@ -107,38 +122,45 @@ extension BudgetSync on BookBridge {
     final pairs = <LimitPair>[];
     final lines = rowsOf(view['lines']);
     final mapping = incomingCategories;
+    final used = <int>{};
     for (final row in lines) {
       final ids = row['categoryIds'] as List;
-      if (ids.length != 1) continue;
-      final id = ids.single as String;
-      final category = mapping[id];
-      if (category == null ||
-          category >= 3 ||
-          !rules.every((r) => r.mapping[id] == category)) {
-        continue;
+      final members = <int, String>{};
+      for (final id in ids.cast<String>()) {
+        final category = mapping[id];
+        if (category != null &&
+            category < 3 &&
+            rules.every((r) => r.mapping[id] == category)) {
+          members[category] = id;
+        }
       }
+      if (ids.isEmpty || members.length != ids.length) continue;
       final value = rupiah(row['assigned']);
-      if (pairs.any((p) => p.category == category) ||
-          value < 0 ||
-          value > maxValue) {
+      if (members.keys.any(used.contains) || value < 0 || value > maxValue) {
         throw const Refusal(409);
       }
+      used.addAll(members.keys);
+      final categories = members.keys.toList()..sort();
       pairs.add(
         LimitPair._(
-          category,
-          limits[limitKey(month, category)] ?? 0,
           value,
           row['lineId'],
           row['name'],
-          id,
           row['assignedSource'],
+          Map.unmodifiable({
+            for (final category in categories) category: members[category]!,
+          }),
+          Map.unmodifiable({
+            for (final category in categories)
+              category: limits[limitKey(month, category)] ?? 0,
+          }),
         ),
       );
     }
     if (scope != owner || zones[book.zone] != zone) throw const Refusal(409);
     if (pairs.isEmpty) {
       throw const FormatException(
-        'Tambahkan baris dengan satu kategori bawaan yang cocok.',
+        'Tambahkan baris anggaran dengan kategori bawaan yang cocok.',
       );
     }
     pairs.sort((a, b) => a.category.compareTo(b.category));
@@ -177,7 +199,8 @@ extension BudgetSync on BookBridge {
       r.month.toIso8601String(),
       r.accounts,
       r._rules,
-      for (final pair in r.pairs) pair._review,
+      for (final pair in r.pairs)
+        [pair._review, pair.localLimits.values.toList()],
     ]);
     if (stamp(seen) != stamp(current) || !active() || scope != seen.scope) {
       throw const Refusal(409);

@@ -15,7 +15,15 @@ import '../test/reviewed_test.dart' show Memory;
 import 'server_test.dart' show Loopback;
 
 void main() {
-  test('Batas IDR · dua sesi, konflik atomik, akses dan dua arah', () async {
+  budgetSync(grouped: false);
+  budgetSync(grouped: true);
+}
+
+void budgetSync({required bool grouped}) {
+  final label = grouped
+      ? 'Batas gabungan · anggota tepat, jumlah sama, dan konflik atomik'
+      : 'Batas IDR · dua sesi, konflik atomik, akses dan dua arah';
+  test(label, () async {
     const uuid = Uuid();
     final email = '${uuid.v4()}@example.test', pass = uuid.v4();
     Future<ServerSession> login({
@@ -78,15 +86,26 @@ void main() {
     final period =
         periods.firstWhere((e) => e['startDate'] == dayOf(month))['id']
             as String;
-    for (final c in [0, 1]) {
+    for (final group
+        in grouped
+            ? [
+                [0, 1],
+                [2],
+              ]
+            : [
+                [0],
+                [1],
+              ]) {
       await api.request(
         '$base/lines',
         body: {
-          'name': categories[c],
+          'name': group.map((c) => categories[c]).join(' dan '),
+          if (grouped) 'activeFrom': dayOf(month),
           'categoryIds': [
-            link.incomingCategories.entries
-                .singleWhere((e) => e.value == c)
-                .key,
+            for (final c in group)
+              link.incomingCategories.entries
+                  .singleWhere((e) => e.value == c)
+                  .key,
           ],
         },
       );
@@ -96,11 +115,68 @@ void main() {
     await link.enableIncoming(a['id'], 0, active: active);
     await local.setLimits(month, [23000, 34000, 0]);
     final review = await load();
-    expect(review.changes(true), hasLength(2));
     final put = '${review.base}/review-limits';
     final conflict = throwsA(
       isA<Refusal>().having((e) => e.status, 'status', 409),
     );
+    if (grouped) {
+      final pair = review.changes(true).single;
+      expect(pair.grouped, isTrue);
+      expect(pair.local, 57000);
+      expect(pair.localLimits, {0: 23000, 1: 34000});
+      final wrong = review.uploadBody();
+      final change = (wrong['changes'] as List).single as Json;
+      final next = review.pairs.last;
+      final category = link.incomingCategories.entries
+          .singleWhere((e) => e.value == next.category)
+          .key;
+      (change['members'] as List)[1] = {
+        'categoryId': category,
+        'key': 'shopping',
+      };
+      await expectLater(api.request(put, method: 'PUT', body: wrong), conflict);
+
+      await local.setLimits(month, [33000, 24000, 0]);
+      expect((await load()).changes(true).single.local, 57000);
+      await expectLater(
+        link.applyBudget(review, upload: true, active: active),
+        conflict,
+      );
+
+      await local.setLimits(month, [33000, 24000, 21000]);
+      final stale = await load();
+      await phone.request(
+        '${stale.base}/lines/${pair.id}/assignment',
+        method: 'PUT',
+        body: {'scope': 'this_period', 'amount': 17000},
+      );
+      await expectLater(
+        api.request(put, method: 'PUT', body: stale.uploadBody()),
+        conflict,
+      );
+      expect((await load()).pairs.last.remote, 0);
+      await link.applyBudget(
+        await load(),
+        upload: true,
+        active: active,
+        selected: {0},
+      );
+      final saved = await load();
+      expect(saved.pairs.map((p) => p.remote), [57000, 0]);
+      expect(saved.changes(false), isEmpty);
+      await local.setLimits(month, [33000, 0, 21000]);
+      final incomplete = await load();
+      expect(incomplete.pairs.first.canCopy(true), isFalse);
+      expect(incomplete.pairs.first.canCopy(false), isFalse);
+      expect((await db.preferences())[limitKey(month, 1)], 0);
+      expect(local.current.total, 100000);
+      expect((await ServerBook.load(phone)).total, 100000);
+      await api.logout();
+      await phone.logout();
+      return;
+    }
+
+    expect(review.changes(true), hasLength(2));
     await expectLater(
       api.request(
         put,

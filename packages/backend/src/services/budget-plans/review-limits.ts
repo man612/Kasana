@@ -11,6 +11,18 @@ import { getPeriodView } from './get-period-view';
 import { getPlan } from './get-plan';
 import { setAssignment } from './set-assignment';
 
+const memberSchema = z.strictObject({
+  categoryId: recordId(),
+  key: z.enum(['food', 'transportation', 'shopping']),
+});
+const changeFields = {
+  lineId: recordId(),
+  name: z.string().min(1).max(200),
+  before: z.number().int().nonnegative(),
+  source: z.enum(['none', 'baseline', 'override']),
+  amount: z.number().int().positive().max(999999999999),
+};
+
 export const limitsSchema = z.strictObject({
   name: z.string().min(1).max(200),
   start: z.iso.date(),
@@ -18,15 +30,10 @@ export const limitsSchema = z.strictObject({
   accounts: uniqueRecordIds({ min: 1 }),
   changes: z
     .array(
-      z.strictObject({
-        lineId: recordId(),
-        name: z.string().min(1).max(200),
-        categoryId: recordId(),
-        key: z.enum(['food', 'transportation', 'shopping']),
-        before: z.number().int().nonnegative(),
-        source: z.enum(['none', 'baseline', 'override']),
-        amount: z.number().int().positive().max(999999999999),
-      }),
+      z.union([
+        z.strictObject({ ...changeFields, ...memberSchema.shape }),
+        z.strictObject({ ...changeFields, members: z.array(memberSchema).min(2).max(3) }),
+      ]),
     )
     .min(1)
     .max(3),
@@ -71,25 +78,34 @@ export const reviewLimits = withTransaction(
     if (view.period.startDate !== review.start || view.period.endDate !== end.toISOString().slice(0, 10))
       throw conflict();
     const { changes } = review;
+    const rows = changes.map((change) => ({
+      change,
+      members: 'members' in change ? change.members : [{ categoryId: change.categoryId, key: change.key }],
+    }));
+    const allMembers = rows.flatMap((row) => row.members);
     if (
-      new Set(changes.map((c) => c.key)).size !== changes.length ||
+      new Set(allMembers.map((c) => c.key)).size !== allMembers.length ||
+      new Set(allMembers.map((c) => c.categoryId)).size !== allMembers.length ||
       new Set(changes.map((c) => c.lineId)).size !== changes.length
     )
       throw conflict();
     const categories = await Categories.findAll({
-      where: { userId, id: { [Op.in]: changes.map((c) => c.categoryId) } },
+      where: { userId, id: { [Op.in]: allMembers.map((c) => c.categoryId) } },
       attributes: ['id', 'key'],
       order: [['id', 'ASC']],
       lock: true,
     });
-    for (const change of changes) {
+    for (const { change, members } of rows) {
       const line = view.lines.find((item) => item.lineId === change.lineId);
       if (
         !line ||
         line.name !== change.name ||
-        line.categoryIds.length !== 1 ||
-        line.categoryIds[0] !== change.categoryId ||
-        !categories.some((c) => c.id === change.categoryId && c.key === change.key) ||
+        line.categoryIds.length !== members.length ||
+        !members.every(
+          (member) =>
+            line.categoryIds.includes(member.categoryId) &&
+            categories.some((c) => c.id === member.categoryId && c.key === member.key),
+        ) ||
         line.assigned !== change.before ||
         line.assignedSource !== change.source ||
         change.before === change.amount

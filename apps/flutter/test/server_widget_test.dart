@@ -26,6 +26,8 @@ class _Fixture implements HttpClientAdapter {
   static const importBatch = '24521ada-bdb0-4341-a29a-feb690a722c1';
   static const fullImport = '24521ada-bdb0-4341-a29a-feb690a722c2';
   bool budgeting = false;
+  bool budgetGroupDraft = false;
+  Json? budgetGroup;
   bool wealthReport = false;
   int? ventureValuation;
   int? ventureFee;
@@ -175,6 +177,10 @@ class _Fixture implements HttpClientAdapter {
         };
       case '/budget-plans/test/periods':
         result = [period];
+      case '/budget-plans/test/lines':
+        expectSync(options.method, 'POST');
+        budgetGroup = options.data as Json;
+        result = {'id': '0', ...budgetGroup!};
       case '/budget-plans/test/periods/jan':
       case '/budget-plans/test/periods/jan/review-limits':
         if (options.method == 'PUT') {
@@ -187,16 +193,23 @@ class _Fixture implements HttpClientAdapter {
           'period': period,
           'lines': [
             for (int i = 0; i < 3; i++)
-              {
-                'lineId': '$i',
-                'categoryIds': [
-                  ['c', 't', 's'][i],
-                ],
-                'name': ['Dapur', 'Perjalanan', 'Kebutuhan'][i],
-                'assigned': caps[i],
-                'available': caps[i],
-                'assignedSource': 'override',
-              },
+              if (!budgetGroupDraft ||
+                  i == 2 ||
+                  (i == 0 && budgetGroup != null))
+                {
+                  'lineId': '$i',
+                  'categoryIds': i == 0 && budgetGroup != null
+                      ? budgetGroup!['categoryIds']
+                      : [
+                          ['c', 't', 's'][i],
+                        ],
+                  'name': i == 0 && budgetGroup != null
+                      ? budgetGroup!['name']
+                      : ['Dapur', 'Perjalanan', 'Kebutuhan'][i],
+                  'assigned': caps[i],
+                  'available': caps[i],
+                  'assignedSource': 'override',
+                },
           ],
         };
       case '/categories':
@@ -2355,16 +2368,20 @@ void main() {
           ),
           () => true,
         );
-        Future<void> open() async {
+        Future<void> openPeriod() async {
           for (final label in [
             'Rencana, aset dan pengaturan',
             'Anggaran kategori',
             'Rumah',
             '2027-01-01',
-            'Selaraskan batas',
           ]) {
             await tap(label);
           }
+        }
+
+        Future<void> open() async {
+          await openPeriod();
+          await tap('Selaraskan batas');
         }
 
         await open();
@@ -2401,6 +2418,41 @@ void main() {
           expect(updates, isEmpty);
         }
         expect(local.current.total, 10000);
+        fixture.budgetGroupDraft = true;
+        final priorWrites = fixture.writes;
+        final priorLocalLimits = await db.preferences();
+        final food = priorLocalLimits[limitKey(month, 0)]!;
+        final combined = food + 200000;
+        await openPeriod();
+        await tap('Tambah gabungan');
+        await tap('Makan & minum');
+        await tap('Transportasi');
+        await tap('Periksa gabungan');
+        expect(fixture.budgetGroup, isNull);
+        await t.enterText(
+          find.byKey(const ValueKey('remote-name')),
+          'Kebutuhan harian uji',
+        );
+        await tap('Simpan gabungan');
+        expect(fixture.budgetGroup?['categoryIds'], ['c', 't']);
+        expect(fixture.budgetGroup?['activeFrom'], '2027-01-01');
+        await open();
+        expect(find.text('Kebutuhan harian uji'), findsOneWidget);
+        expect(
+          find.text('Makan & minum ${rp(food)} · Transportasi Rp200.000'),
+          findsOneWidget,
+        );
+        await tap('Ke perangkat');
+        expect(find.text('Hanya ke server'), findsOneWidget);
+        expect(find.byKey(const ValueKey('limit-copy-0')), findsNothing);
+        await tap('Ke server');
+        if (width == 320) await toggle(2);
+        await capture(t, shot, width, 'batas-gabungan');
+        expect(fixture.writes, priorWrites);
+        await tap('Terapkan ke server');
+        expect(fixture.caps[0], combined);
+        expect(fixture.writes, priorWrites + 1);
+        expect(await db.preferences(), priorLocalLimits);
         expect(t.takeException(), isNull);
       });
       testWidgets('Salin dua arah dan akses rekening di $width dp', (t) async {

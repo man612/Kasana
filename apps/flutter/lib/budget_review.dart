@@ -73,6 +73,8 @@ class _LimitReviewState extends State<_LimitReview> {
     final positive = review.pairs.where((p) => after(p) > 0).toList();
     final direction = upload ? 'server' : 'perangkat';
     String cap(int n) => n == 0 ? '—' : rp(n);
+    String pairLabel(LimitPair p) =>
+        p.grouped ? p.name : categories[p.category];
     Widget segment(bool send, String label) => Expanded(
       child: Semantics(
         selected: upload == send,
@@ -164,7 +166,7 @@ class _LimitReviewState extends State<_LimitReview> {
                   SizedBox.square(
                     dimension: 48,
                     child: Checkbox(
-                      semanticLabel: 'Salin batas ${categories[p.category]}',
+                      semanticLabel: 'Salin batas ${pairLabel(p)}',
                       key: ValueKey('limit-copy-${p.category}'),
                       value: selected(p),
                       onChanged: (copy) => setState(() {
@@ -196,9 +198,20 @@ class _LimitReviewState extends State<_LimitReview> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      txt(categories[p.category], 14, white, 610),
+                      txt(pairLabel(p), 14, white, 610),
                       gap(2),
-                      txt(p.name, 12, muted),
+                      if (p.grouped)
+                        txt(
+                          p.localLimits.entries
+                              .map(
+                                (e) => '${categories[e.key]} ${cap(e.value)}',
+                              )
+                              .join(' · '),
+                          12,
+                          muted,
+                        )
+                      else
+                        txt(p.name, 12, muted),
                     ],
                   ),
                 ),
@@ -210,7 +223,11 @@ class _LimitReviewState extends State<_LimitReview> {
                       figure(cap(after(p)), 15, selected(p) ? white : muted),
                       gap(2),
                       txt(
-                        selected(p) ? 'Dari ${cap(prior(p))}' : 'Tetap',
+                        selected(p)
+                            ? 'Dari ${cap(prior(p))}'
+                            : p.grouped && !upload
+                            ? 'Hanya ke server'
+                            : 'Tetap',
                         11,
                         muted,
                       ),
@@ -223,6 +240,12 @@ class _LimitReviewState extends State<_LimitReview> {
         gap(6),
         if (review.skipped > 0)
           txt('${review.skipped} baris tanpa pasangan dilewati.', 12, lemon),
+        if (upload && review.pairs.any((p) => p.grouped && !p.hasLocalLimits))
+          txt(
+            'Periksa batas lokal tiap kategori pada baris gabungan.',
+            12,
+            lemon,
+          ),
         txt(
           'Batas kategori berlaku untuk periode di atas. Nilai kosong tidak menghapus batas. Saldo dan batas total tetap.',
           12,
