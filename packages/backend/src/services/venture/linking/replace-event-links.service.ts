@@ -1,6 +1,7 @@
 import VentureEventLinks from '@models/venture/venture-event-links.model';
 import { withTransaction } from '@services/common/with-transaction';
 
+import { findVentureDealOrThrow, findVentureEventOrThrow } from '../helpers';
 import { linkTxsToEvent } from './link-txs-to-event.service';
 import { unlinkTxFromEvent } from './unlink-tx-from-event.service';
 
@@ -16,6 +17,8 @@ interface ReplaceEventLinksParams {
  * flow when the user changes which txs back this event.
  */
 const replaceEventLinksImpl = async ({ userId, eventId, transactionIds }: ReplaceEventLinksParams) => {
+  const event = await findVentureEventOrThrow({ id: eventId, userId });
+  await findVentureDealOrThrow({ id: event.dealId, userId, lock: true });
   const existing = await VentureEventLinks.findAll({
     where: { ventureEventId: eventId },
     include: [{ association: 'event', where: { userId }, required: true }],

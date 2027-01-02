@@ -1,6 +1,14 @@
 # Lajur. • 2 Januari 2027 WIB
 
-## Jeda terbaru atas permintaan Yasman · mandat untuk AI penerus
+## Flutter · rekonsiliasi arus investasi privat
+
+Dimulai dari [checkpoint af47474ef](https://github.com/man612/Kasana/commit/af47474efee2b51ffa6c5c16f2b74267b6737d60). [CI checkpoint](https://github.com/man612/Kasana/actions/runs/53264556044) lulus. Arsip APK ARM64 cocok dengan digest GitHub, checksum APK cocok, dan pustaka SQLCipher ARM64 ada di APK.
+
+**Investasi privat → Catat arus investasi** mencakup distribusi, biaya, tambahan dan pengembalian modal, serta divestasi. Pilih mutasi IDR dengan arah, nominal bersih dan tanggal zona buku yang sama, atau catat di luar buku kas. Tautan dapat ditambahkan ke peristiwa lama yang belum tertaut atau dilepas jika terdiri dari satu mutasi. Saat dilepas, klasifikasi semula pulih dan peristiwa tetap ada di luar buku kas. Arus investasi dan tautan tidak mendebit atau mengkredit ulang rekening.
+
+Uji API sintetis memeriksa saldo Rp111.750 setelah distribusi dan biaya, WIT, konflik dua sesi, UUID berulang, pembatalan, pemulihan bukti, biaya perolehan dan kepemilikan. Uji widget 320 dan 393 dp memeriksa tinjauan sebelum menyimpan biaya tertaut. Pencocokan Flutter memakai satu mutasi dengan rupiah bulat. Riwayat pecahan dan tautan ganda dari server tetap terbaca. Moto G45 belum tersambung dan iOS menunggu Mac.
+
+## Mandat Yasman pada checkpoint af47474ef
 
 Yasman meminta penuntasan tahap investasi yang sedang berjalan, penyimpanan seluruh pekerjaan di repo, lalu berhenti. **Migrasi Flutter dan desain LAJUR masih terbuka.** Lanjutkan setelah Yasman meminta. Saat itu aktifkan Codex Goals di thread penerus dan mulai dari HEAD terbaru `man612/Kasana` pada `product/flutter-indonesia`. Ambil HEAD remote, cocokkan SHA GitHub dan baca [AGENTS](../AGENTS.md), [matriks paritas](FLUTTER-PARITAS.md), [README Flutter](../apps/flutter/README.md), [produk](../PRODUCT.md) dan [keputusan desain Yasman](../DESIGN.md). Bagian tertanggal ini menggantikan daftar prioritas serah terima lama di bawah.
 

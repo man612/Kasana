@@ -447,6 +447,9 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
           'setBillAuto' => 'Mengubah pencatatan otomatis',
           'ventureInitial' => 'Mencatat investasi awal',
           'ventureValuation' => 'Mencatat valuasi',
+          'ventureCash' => 'Mencatat arus investasi',
+          'ventureLink' => 'Menautkan investasi ke jurnal',
+          'ventureUnlink' => 'Melepas tautan investasi',
           _ => null,
         };
 
@@ -459,8 +462,7 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     final conflict = pending.first['conflict'] == true;
     final canRetry = !needsApproval && !conflict && difference == null;
     final operation = pending.first['body']['operation'];
-    final investment =
-        operation == 'ventureInitial' || operation == 'ventureValuation';
+    final investment = operation is String && operation.startsWith('venture');
     final subjectName =
         pending.first['subjectName'] ??
         pending.first['scheduleName'] ??

@@ -63,37 +63,80 @@ export type BookCommand = Reviewed &
     | PeriodCommand
     | PrincipalCommand
     | VentureCommand
-    | { operation: 'voidInstallment' | 'restoreInstallment'; payload: { original: string } }
-    | { operation: 'loanPlan'; payload: { before: number | null; after: number | null } }
+    | {
+        operation: 'voidInstallment' | 'restoreInstallment';
+        payload: { original: string };
+      }
+    | {
+        operation: 'loanPlan';
+        payload: { before: number | null; after: number | null };
+      }
     | { operation: 'loanNote'; payload: { name: string; text: string } }
     | { operation: 'configure'; payload: { before: Settings; after: Settings } }
-    | { operation: 'tags'; payload: { tag: string; name: string; add: boolean; prior: string[][] } }
-    | { operation: 'edit'; payload: { note: string; amount?: number; secondAmount?: number } }
-    | { operation: 'visibility'; payload: { amount: number; note: string; exclude: boolean } }
+    | {
+        operation: 'tags';
+        payload: { tag: string; name: string; add: boolean; prior: string[][] };
+      }
+    | {
+        operation: 'edit';
+        payload: { note: string; amount?: number; secondAmount?: number };
+      }
+    | {
+        operation: 'visibility';
+        payload: { amount: number; note: string; exclude: boolean };
+      }
     | { operation: 'confirm'; payload: { amount: number; note: string } }
     | {
         operation: 'import';
-        payload: { reference: string; time: string; note: string; categoryId: string; delta: number }[];
+        payload: {
+          reference: string;
+          time: string;
+          note: string;
+          categoryId: string;
+          delta: number;
+        }[];
       }
     | {
         operation: 'installment';
-        payload: { principal: number; interest: number; categoryId: string; note: string; time: string };
+        payload: {
+          principal: number;
+          interest: number;
+          categoryId: string;
+          note: string;
+          time: string;
+        };
       }
     | {
         operation: 'post';
         payload: Parameters<typeof deserializeCreateTransaction>[0];
-        approval?: { accountName: string; categoryName: string; categoryKey: string; comparison?: IncomingComparison };
+        approval?: {
+          accountName: string;
+          categoryName: string;
+          categoryKey: string;
+          comparison?: IncomingComparison;
+        };
       }
-    | { operation: 'adjust'; payload: { targetBalance: number; note?: string; time?: string } }
+    | {
+        operation: 'adjust';
+        payload: { targetBalance: number; note?: string; time?: string };
+      }
     | { operation: 'trash' | 'restore' | 'purge' }
   );
-type Receipt = { command: string; operation: BookCommand['operation']; ids: string[] };
+type Receipt = {
+  command: string;
+  operation: BookCommand['operation'];
+  ids: string[];
+};
 type Stored = { accounts: string[]; intent: string; receipt: Receipt | null };
 
 function isScheduleChangeCommand(
   input: BookCommand,
 ): input is Reviewed & Exclude<ScheduleCommand, { operation: 'createBill' }> {
   return isScheduleChange(input.operation);
+}
+
+function isVentureReview(input: BookCommand): input is Reviewed & VentureCommand {
+  return isVentureCommand(input.operation);
 }
 
 const signed = (r: Transactions) =>
@@ -108,7 +151,13 @@ const database = () => {
 
 async function owned(actor: number, ids: string[]) {
   const accounts = await Accounts.findAll({
-    where: { id: ids, userId: actor, type: ACCOUNT_TYPES.system, currencyCode: 'IDR', status: 'active' },
+    where: {
+      id: ids,
+      userId: actor,
+      type: ACCOUNT_TYPES.system,
+      currencyCode: 'IDR',
+      status: 'active',
+    },
     order: [['id', 'ASC']],
     lock: true,
   });
@@ -135,7 +184,8 @@ export const readBookReceipt = withTransaction(async (actor: number, command: st
     await findSubscriptionOrThrow({ id, userId: actor });
   } else if (isVentureCommand(stored.receipt.operation)) {
     const [id] = stored.receipt.ids;
-    if (!id || stored.accounts.length) throw unavailable();
+    if (!id) throw unavailable();
+    if (stored.accounts.length) await owned(actor, stored.accounts);
     await ownedVenture(actor, id);
   } else await owned(actor, stored.accounts);
   return stored.receipt;
@@ -152,7 +202,14 @@ export const settleBookCommand = withTransaction(
     await database().query(
       `INSERT INTO "BookCommands" (actor,command,intent,accounts) VALUES ($actor,$command,$intent,$accounts::jsonb)
      ON CONFLICT (actor,command) DO NOTHING`,
-      { bind: { actor, command, intent: marker, accounts: JSON.stringify(schedule ? [] : [source]) } },
+      {
+        bind: {
+          actor,
+          command,
+          intent: marker,
+          accounts: JSON.stringify(schedule ? [] : [source]),
+        },
+      },
     );
     const stored = await lookup(actor, command);
     if (schedule) {
@@ -170,6 +227,10 @@ export const settleBookCommand = withTransaction(
     } else {
       if (!stored.accounts.includes(source)) throw unavailable();
       await owned(actor, stored.accounts);
+      if (stored.receipt && isVentureCommand(stored.receipt.operation)) {
+        if (!stored.receipt.ids[0]) throw unavailable();
+        await ownedVenture(actor, stored.receipt.ids[0]);
+      }
     }
     if (stored.receipt) return stored.receipt;
     if (stored.intent !== marker) throw unavailable();
@@ -193,14 +254,18 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   const stored = await lookup(actor, command);
   if (stored.intent !== intent) throw conflict();
   const schedule = isScheduleChangeCommand(input);
-  const venture = input.operation === 'ventureInitial' || input.operation === 'ventureValuation';
-  const subject = schedule || venture;
+  const venture = isVentureReview(input);
+  const subject = schedule || (venture && !ids.length);
   if (subject && ids.length) throw conflict();
+  if (venture) await ownedVenture(actor, input.payload.deal, inserted.length > 0);
   const accounts = subject ? [] : await owned(actor, ids);
   if (!inserted.length) {
     if (!stored.receipt) throw conflict();
-    if (schedule) await findSubscriptionOrThrow({ id: input.payload.bill, userId: actor });
-    if (venture) await ownedVenture(actor, input.payload.deal);
+    if (schedule)
+      await findSubscriptionOrThrow({
+        id: input.payload.bill,
+        userId: actor,
+      });
     return stored.receipt;
   }
   const balances = new Map(input.accounts.map((a) => [a.id, a.balance]));
@@ -242,7 +307,8 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       row.amount.toNumber() <= 0 ||
       (row.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer &&
         row.transferNature !== TRANSACTION_TRANSFER_NATURE.common_transfer &&
-        !(installment && row.transferNature === TRANSACTION_TRANSFER_NATURE.transfer_to_loan))
+        !(installment && row.transferNature === TRANSACTION_TRANSFER_NATURE.transfer_to_loan) &&
+        !(operation === 'ventureUnlink' && row.transferNature === TRANSACTION_TRANSFER_NATURE.transfer_to_venture))
     )
       throw conflict();
     if (trash && row.deletedAt && addDays(row.deletedAt, TRANSACTION_TRASH_RETENTION_DAYS).getTime() <= Date.now())
@@ -265,7 +331,13 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   const paymentEdit = input.operation === 'edit' && input.payload.secondAmount !== undefined;
   if (!paymentEdit && (parts.length || checked.some((row) => row.paymentParentId))) throw conflict();
   const pairs = [...new Set(rows.filter((r) => r.transferId).map((r) => r.transferId))];
-  if (rows.some((r) => (r.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer) !== Boolean(r.transferId)))
+  if (
+    rows.some(
+      (r) =>
+        (r.transferNature === TRANSACTION_TRANSFER_NATURE.common_transfer ||
+          r.transferNature === TRANSACTION_TRANSFER_NATURE.transfer_to_loan) !== Boolean(r.transferId),
+    )
+  )
     throw conflict();
   if (pairs.length) {
     const peers = await findTransactions({
@@ -300,8 +372,8 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
     if (keys.length) throw conflict();
     result = await applySchedule(actor, input, accounts);
   } else if (venture) {
-    if (keys.length) throw conflict();
-    result = await applyVentureReview(actor, input);
+    if (keys.length !== accounts.length) throw conflict();
+    result = await applyVentureReview(actor, input, accounts[0], first);
   } else if (input.operation === 'edit' && input.payload.secondAmount !== undefined) {
     const second = checked[1];
     const { note, amount, secondAmount } = input.payload;
@@ -340,7 +412,10 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       amount: Money.fromDecimal(amount),
       paymentLegs: [{ transactionId: second.id, amount: Money.fromDecimal(secondAmount) }],
     });
-    const updated = await findTransactions({ ...policy, where: { id: keys } });
+    const updated = await findTransactions({
+      ...policy,
+      where: { id: keys },
+    });
     const main = updated.find((row) => row.id === first.id);
     const leg = updated.find((row) => row.id === second.id);
     if (
@@ -402,7 +477,10 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       ids.some((id) => !checked.some((row) => row.accountId === id))
     )
       throw conflict();
-    const ownedTag = await Tags.findOne({ where: { id: tag, userId: actor }, lock: true });
+    const ownedTag = await Tags.findOne({
+      where: { id: tag, userId: actor },
+      lock: true,
+    });
     if (!ownedTag || ownedTag.name !== name) throw conflict();
     const memberships = () =>
       TransactionTags.findAll({
@@ -431,7 +509,11 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       return next;
     });
     const write = add ? addTransactionsToTag : removeTransactionsFromTag;
-    await write({ userId: actor, tagId: ownedTag.id, transactionIds: checked.map((row) => row.id) });
+    await write({
+      userId: actor,
+      tagId: ownedTag.id,
+      transactionIds: checked.map((row) => row.id),
+    });
     const saved = await memberships();
     keys.forEach((id, index) => {
       const next = desired[index];
@@ -461,7 +543,10 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       before === after
     )
       throw conflict();
-    const details = await LoanDetails.findOne({ where: { accountId, userId: actor }, lock: true });
+    const details = await LoanDetails.findOne({
+      where: { accountId, userId: actor },
+      lock: true,
+    });
     if (!details || (details.plannedPayment?.toNumber() ?? null) !== before) throw conflict();
     const updated = await updateLoan({
       accountId,
@@ -495,7 +580,10 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       time.getTime() > Date.now()
     )
       throw conflict();
-    const details = await LoanDetails.findOne({ where: { accountId: loan.id, userId: actor }, lock: true });
+    const details = await LoanDetails.findOne({
+      where: { accountId: loan.id, userId: actor },
+      lock: true,
+    });
     if (!details || !isOnOrAfterAnchorDay({ time, anchorDate: details.balanceAnchorDate })) throw conflict();
     shift(source.id, -(principal + interest));
     shift(loan.id, principal);
@@ -635,7 +723,11 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
         !(await sameIncomingEntries(
           actor,
           primary,
-          { time: body.time, amount: body.amount, transactionType: body.transactionType },
+          {
+            time: body.time,
+            amount: body.amount,
+            transactionType: body.transactionType,
+          },
           expected.comparison,
         ))
       )
@@ -671,7 +763,10 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
     if (!body.isPlanned)
       shift(primary, body.transactionType === TRANSACTION_TYPES.expense ? -body.amount : body.amount);
     if (leg && 'accountId' in leg) {
-      const savedParts = await findTransactions({ ...policy, where: { paymentParentId: created.id } });
+      const savedParts = await findTransactions({
+        ...policy,
+        where: { paymentParentId: created.id },
+      });
       const part = savedParts[0];
       if (
         savedParts.length !== 1 ||
@@ -745,7 +840,12 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
         id: first.id,
         userId: actor,
         note,
-        ...(money ? { amount: money, ...(first.transferId ? { destinationAmount: money } : {}) } : {}),
+        ...(money
+          ? {
+              amount: money,
+              ...(first.transferId ? { destinationAmount: money } : {}),
+            }
+          : {}),
       });
       if (amount !== undefined) {
         for (const row of rows) shift(row.accountId, (signed(row) < 0 ? -amount : amount) - signed(row));
@@ -754,13 +854,19 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
       if (input.operation === 'voidInstallment') {
         // Already authorized all accounts and rows. Trash the pair and the optional fee together.
         for (const row of checked) if (roots.includes(row.id)) await trashTransaction({ tx: row });
-        const after = await findTransactions({ ...policy, where: { id: keys } });
+        const after = await findTransactions({
+          ...policy,
+          where: { id: keys },
+        });
         if (after.length !== keys.length || after.some((row) => !row.deletedAt || row.deletionReason !== 'trash'))
           throw conflict();
       } else if (input.operation === 'trash') {
         for (const id of roots.toSorted()) await deleteTransaction({ id, userId: actor });
       } else if (input.operation === 'restore' || input.operation === 'restoreInstallment') {
-        const restored = await restoreTrashed({ userId: actor, transactionIds: roots });
+        const restored = await restoreTrashed({
+          userId: actor,
+          transactionIds: roots,
+        });
         if (
           restored.droppedRefundLinks ||
           restored.restoredIds.length !== keys.length ||
@@ -768,7 +874,10 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
         )
           throw conflict();
       } else {
-        const deleted = await deleteTrashed({ userId: actor, transactionIds: roots });
+        const deleted = await deleteTrashed({
+          userId: actor,
+          transactionIds: roots,
+        });
         if (deleted.deletedIds.length !== keys.length || deleted.deletedIds.some((id) => !keys.includes(id)))
           throw conflict();
       }

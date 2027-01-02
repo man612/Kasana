@@ -12,7 +12,7 @@ import {
 import { withTransaction } from '@services/common/with-transaction';
 import { assertNotInPayment } from '@services/transactions/payment-legs';
 
-import { findVentureEventOrThrow } from '../helpers';
+import { findVentureDealOrThrow, findVentureEventOrThrow } from '../helpers';
 
 interface LinkTxsToEventParams {
   userId: number;
@@ -22,12 +22,18 @@ interface LinkTxsToEventParams {
 
 const linkTxsToEventImpl = async ({ userId, eventId, transactionIds }: LinkTxsToEventParams) => {
   if (transactionIds.length === 0) {
-    throw new ValidationError({ message: 'At least one transaction must be linked' });
+    throw new ValidationError({
+      message: 'At least one transaction must be linked',
+    });
   }
   if (new Set(transactionIds).size !== transactionIds.length) {
-    throw new ValidationError({ message: 'Duplicate transaction ids in link request' });
+    throw new ValidationError({
+      message: 'Duplicate transaction ids in link request',
+    });
   }
 
+  const beforeLock = await findVentureEventOrThrow({ id: eventId, userId });
+  await findVentureDealOrThrow({ id: beforeLock.dealId, userId, lock: true });
   const event = await findVentureEventOrThrow({ id: eventId, userId });
 
   if (event.lpNetAmount === null) {
@@ -65,7 +71,10 @@ const linkTxsToEventImpl = async ({ userId, eventId, transactionIds }: LinkTxsTo
   // Persist link rows + restamp each tx
   const links: VentureEventLinks[] = [];
   for (const tx of txs) {
-    const { refCurrencyCode, refAmount } = await restampForExistingTransaction({ tx, userId });
+    const { refCurrencyCode, refAmount } = await restampForExistingTransaction({
+      tx,
+      userId,
+    });
     const snapshot = snapshotOriginalTransactionState(tx);
 
     await Transactions.updateTransactionById({

@@ -26,6 +26,7 @@ class _Fixture implements HttpClientAdapter {
   bool budgeting = false;
   bool wealthReport = false;
   int? ventureValuation;
+  int? ventureFee;
   final caps = [450000, 150000, 225000];
   int writes = 0;
   Json get plan => {
@@ -270,6 +271,7 @@ class _Fixture implements HttpClientAdapter {
           },
           'events': [
             {
+              'id': 'value-event',
               'dealId': 'deal-privat',
               'userId': 1,
               'currencyCode': 'IDR',
@@ -457,6 +459,18 @@ class _Fixture implements HttpClientAdapter {
           'periods': [paid],
         };
       case '/transactions':
+        if (options.uri.queryParameters['amountGte'] == '1250') {
+          result = [
+            {
+              ...row,
+              'id': 'fee-journal',
+              'note': 'Biaya rekening uji',
+              'time': '2027-02-03T06:00:00Z',
+              'amount': 1250,
+            },
+          ];
+          break;
+        }
         if (correction &&
             options.uri.queryParameters['billCandidateFor'] == 'net') {
           expectSync(options.uri.queryParameters['amountGte'], '2000');
@@ -540,6 +554,21 @@ class _Fixture implements HttpClientAdapter {
         };
       case '/transactions/reviewed':
         final body = options.data as Json;
+        if (body['operation'] == 'ventureCash') {
+          expectSync(body['rows'], [
+            {'id': 'fee-journal', 'version': 'v1'},
+          ]);
+          expectSync(body['payload']['kind'], 'fee_payment');
+          expectSync(body['payload']['date'], '2027-02-03');
+          expectSync(body['payload']['net'], 1250);
+          ventureFee = body['payload']['gross'];
+          result = {
+            'command': body['command'],
+            'operation': 'ventureCash',
+            'ids': ['deal-privat', 'fee-event'],
+          };
+          break;
+        }
         if (body['operation'] == 'ventureValuation') {
           expectSync(body['accounts'], []);
           expectSync(body['payload'], {
@@ -1157,6 +1186,18 @@ void main() {
         expect(fixture.ventureValuation, isNull);
         await choose('Simpan');
         expect(fixture.ventureValuation, 0);
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Investasi privat');
+        await choose('Seri uji');
+        await choose('Catat arus investasi');
+        await choose('Biaya investasi');
+        await t.enterText(find.byKey(const ValueKey('remote-gross')), '1250');
+        await choose('Periksa');
+        await choose('Biaya rekening uji');
+        expect(find.text('Saldo rekening tetap.'), findsOneWidget);
+        expect(fixture.ventureFee, isNull);
+        await choose('Simpan');
+        expect(fixture.ventureFee, 1250);
         expect(t.takeException(), isNull);
       });
       testWidgets('Rentang dan pendorong kekayaan di $width dp', (t) async {

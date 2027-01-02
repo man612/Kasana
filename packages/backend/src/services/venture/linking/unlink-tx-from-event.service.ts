@@ -7,6 +7,8 @@ import VentureEventLinks from '@models/venture/venture-event-links.model';
 import { OriginalTransactionStateSnapshot } from '@services/common/transaction-linking';
 import { withTransaction } from '@services/common/with-transaction';
 
+import { findVentureDealOrThrow, findVentureEventOrThrow } from '../helpers';
+
 interface UnlinkTxFromEventParams {
   userId: number;
   eventId?: string;
@@ -24,16 +26,26 @@ interface UnlinkTxFromEventParams {
  * to a different event) is rejected rather than silently accepted.
  */
 const unlinkTxFromEventImpl = async ({ userId, eventId, linkId }: UnlinkTxFromEventParams) => {
-  const link = await findOrThrowNotFound({
-    query: VentureEventLinks.findOne({
-      where: { id: linkId },
-      include: [{ association: 'event', where: { userId }, required: true }],
-    }),
-    message: 'Venture event link not found',
+  const findLink = () =>
+    findOrThrowNotFound({
+      query: VentureEventLinks.findOne({
+        where: { id: linkId },
+        include: [{ association: 'event', where: { userId }, required: true }],
+      }),
+      message: 'Venture event link not found',
+    });
+  const beforeLock = await findLink();
+  const event = await findVentureEventOrThrow({
+    id: beforeLock.ventureEventId,
+    userId,
   });
+  await findVentureDealOrThrow({ id: event.dealId, userId, lock: true });
+  const link = await findLink();
 
   if (eventId !== undefined && link.ventureEventId !== eventId) {
-    throw new ValidationError({ message: 'Link does not belong to the specified event' });
+    throw new ValidationError({
+      message: 'Link does not belong to the specified event',
+    });
   }
 
   const snapshot = (link.metaData?.originalTransactionState ?? null) as OriginalTransactionStateSnapshot | null;

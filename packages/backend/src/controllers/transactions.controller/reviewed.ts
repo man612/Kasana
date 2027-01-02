@@ -20,6 +20,14 @@ const scheduleTarget = {
   period: uuid.nullable(),
   due: dateBound().nullable(),
 };
+const ventureTarget = {
+  deal: uuid,
+  version: z.string().regex(/^[a-f0-9]{64}$/),
+};
+const ventureSource = {
+  sourceName: z.string().min(1).max(255),
+  zone: z.enum(['WIB', 'WITA', 'WIT']),
+};
 const review = {
   command: uuid,
   accounts: z
@@ -49,7 +57,13 @@ const commandSchema = z.discriminatedUnion('operation', [
       changedAt: z.string().datetime(),
       status: z.enum(['upcoming', 'overdue', 'paid', 'skipped']),
       auto: z.boolean(),
-      next: z.strictObject({ id: uuid, due: dateBound(), changedAt: z.string().datetime() }).nullable(),
+      next: z
+        .strictObject({
+          id: uuid,
+          due: dateBound(),
+          changedAt: z.string().datetime(),
+        })
+        .nullable(),
     }),
   }),
   z.strictObject({
@@ -102,12 +116,19 @@ const commandSchema = z.discriminatedUnion('operation', [
   z.strictObject({
     ...review,
     operation: z.literal('visibility'),
-    payload: z.strictObject({ amount: rupiah.positive(), note: z.string().max(1000), exclude: z.boolean() }),
+    payload: z.strictObject({
+      amount: rupiah.positive(),
+      note: z.string().max(1000),
+      exclude: z.boolean(),
+    }),
   }),
   z.strictObject({
     ...review,
     operation: z.literal('confirm'),
-    payload: z.strictObject({ amount: rupiah.positive(), note: z.string().max(1000) }),
+    payload: z.strictObject({
+      amount: rupiah.positive(),
+      note: z.string().max(1000),
+    }),
   }),
   z.strictObject({
     ...review,
@@ -152,21 +173,30 @@ const commandSchema = z.discriminatedUnion('operation', [
   z.strictObject({
     ...review,
     operation: z.literal('loanPlan'),
-    payload: z.strictObject({ before: rupiah.nonnegative().nullable(), after: rupiah.positive().nullable() }),
+    payload: z.strictObject({
+      before: rupiah.nonnegative().nullable(),
+      after: rupiah.positive().nullable(),
+    }),
   }),
   z.strictObject({
     ...review,
     operation: z.literal('loanNote'),
     accounts: review.accounts.length(1),
     rows: review.rows.length(0),
-    payload: z.strictObject({ name: z.string().min(1).max(255), ...loanNoteEventSchema.shape }),
+    payload: z.strictObject({
+      name: z.string().min(1).max(255),
+      ...loanNoteEventSchema.shape,
+    }),
   }),
   z.strictObject({
     ...review,
     operation: z.literal('ventureInitial'),
     accounts: z.tuple([]),
     rows: review.rows.length(0),
-    payload: z.strictObject({ deal: uuid, version: z.string().regex(/^[a-f0-9]{64}$/) }),
+    payload: z.strictObject({
+      deal: uuid,
+      version: z.string().regex(/^[a-f0-9]{64}$/),
+    }),
   }),
   z.strictObject({
     ...review,
@@ -178,6 +208,32 @@ const commandSchema = z.discriminatedUnion('operation', [
       version: z.string().regex(/^[a-f0-9]{64}$/),
       date: dateBound(),
       amount: rupiah.nonnegative(),
+    }),
+  }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('ventureCash'),
+    accounts: review.accounts.min(0).max(1),
+    rows: review.rows.max(1),
+    payload: z.strictObject({
+      ...ventureTarget,
+      date: dateBound(),
+      kind: z.enum(['capital_call', 'capital_refund', 'distribution', 'exit', 'fee_payment']),
+      gross: rupiah.positive(),
+      net: rupiah.positive(),
+      value: rupiah.nonnegative().optional(),
+      source: z.strictObject(ventureSource).optional(),
+    }),
+  }),
+  z.strictObject({
+    ...review,
+    operation: z.enum(['ventureLink', 'ventureUnlink']),
+    accounts: review.accounts.length(1),
+    rows: review.rows.length(1),
+    payload: z.strictObject({
+      ...ventureTarget,
+      ...ventureSource,
+      event: uuid,
     }),
   }),
   z.strictObject({
@@ -234,7 +290,10 @@ const commandSchema = z.discriminatedUnion('operation', [
       secondAmount: rupiah.positive().optional(),
     }),
   }),
-  z.strictObject({ ...review, operation: z.enum(['trash', 'restore', 'purge']) }),
+  z.strictObject({
+    ...review,
+    operation: z.enum(['trash', 'restore', 'purge']),
+  }),
 ]);
 
 export const reviewed = createController(z.object({ body: commandSchema }), async ({ user, body }) => ({
@@ -242,10 +301,17 @@ export const reviewed = createController(z.object({ body: commandSchema }), asyn
 }));
 
 export const installments = createController(
-  z.object({ query: z.strictObject({ loanId: uuid, offset: z.coerce.number().int().min(0).max(1000000).default(0) }) }),
+  z.object({
+    query: z.strictObject({
+      loanId: uuid,
+      offset: z.coerce.number().int().min(0).max(1000000).default(0),
+    }),
+  }),
   async ({ user, query, res }) => {
     res.set('Cache-Control', 'private, no-store');
-    return { data: await listInstallments(user.id, query.loanId, query.offset) };
+    return {
+      data: await listInstallments(user.id, query.loanId, query.offset),
+    };
   },
 );
 
@@ -277,7 +343,9 @@ export const settle = createController(
           destination: body.destination,
         }),
       };
-    return { data: await settleBookCommand(user.id, body.command, body.source, body.schedule) };
+    return {
+      data: await settleBookCommand(user.id, body.command, body.source, body.schedule),
+    };
   },
 );
 
@@ -302,7 +370,11 @@ export const reviewedTransfer = createController(
 export const incoming = createController(
   z.object({
     query: z
-      .strictObject({ accountId: uuid, since: z.string().datetime().optional(), after: uuid.optional() })
+      .strictObject({
+        accountId: uuid,
+        since: z.string().datetime().optional(),
+        after: uuid.optional(),
+      })
       .refine((q) => !q.after || !!q.since),
   }),
   async ({ user, query, res }) => {

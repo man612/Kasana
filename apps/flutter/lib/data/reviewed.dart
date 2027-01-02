@@ -307,13 +307,13 @@ class ReviewedQueue {
         'resumeBill',
         'setBillAuto',
       }.contains(expected);
-      final venture =
-          expected == 'ventureInitial' || expected == 'ventureValuation';
+      final venture = expected.startsWith('venture');
+      final ventureSubject = venture && (body['accounts'] as List).isEmpty;
       final source = transfer
           ? payload['accountId']
           : schedule
           ? payload['bill']
-          : venture
+          : ventureSubject
           ? payload['deal']
           : body['accounts'][0]['id'];
       final receipt = transfer
@@ -341,7 +341,7 @@ class ReviewedQueue {
             body: {
               'command': id,
               'source': source,
-              if (schedule || venture) 'schedule': true,
+              if (schedule || ventureSubject) 'schedule': true,
               if (transfer) 'destination': payload['destinationAccountId'],
             },
           );
@@ -353,7 +353,7 @@ class ReviewedQueue {
           try {
             proof = await send('/transactions/reviewed', body: body, key: id);
           } on Refusal catch (error) {
-            if ((period || row['approvedName'] != null) &&
+            if ((period || venture || row['approvedName'] != null) &&
                 error.status == 409) {
               // Never silently retry after the server rejected the original
               // comparison, even when the account balance later matches.
@@ -386,7 +386,11 @@ class ReviewedQueue {
             (expected == 'import' && ids.length != (payload as List).length) ||
             (expected == 'post' && ids.length != 1) ||
             (schedule && (ids.length != 1 || ids.single != source)) ||
-            (venture && (ids.length != 2 || ids.first != source)) ||
+            (venture &&
+                (ids.length != 2 ||
+                    ids.first != payload['deal'] ||
+                    (payload['event'] != null &&
+                        ids[1] != payload['event']))) ||
             (period &&
                 (ids.length != 2 + (body['rows'] as List).length ||
                     ids[0] != payload['bill'] ||

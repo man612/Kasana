@@ -300,8 +300,155 @@ void main() {
         expect(await source.load(api), isEmpty);
       }
       expect((await load()).total, 98000);
+      final beforeLink = await load();
+      final beforeCash = await VentureDealView.load(beforeLink, dealId);
+      final initialEvent = beforeCash.events.first;
+      final distribution = beforeCash.events.firstWhere(
+        (event) => event.kind == 'distribution',
+      );
+      expect(initialEvent.mode, 'out_of_wallet');
+      final zone = beforeLink.zone;
+      if (zone != 2) await beforeLink.changeZone(2);
+      Future<ServerBook> post(int delta, String note) async {
+        final book = await load();
+        await book.submit(
+          book.entry(
+            source: a['id'],
+            delta: delta,
+            note: note,
+            category: book.categories.firstWhere(
+              (e) => e['key'] == (delta > 0 ? 'income' : 'food'),
+            )['id'],
+          ),
+        );
+        return load();
+      }
+
+      final cash = await post(15000, 'Distribusi uji');
+      final journal = (await cash.journal(search: '15000')).single;
+      final cashDay = parseCalendarDate(dayOf(cash.now))!;
+      final currentDeal = await VentureDealView.load(cash, dealId);
+      expect(
+        VentureDealView.candidate(
+          cash,
+          journal,
+          'distribution',
+          cashDay,
+          15000,
+        ),
+        isTrue,
+      );
+      expect(
+        VentureDealView.candidate(cash, journal, 'fee_payment', cashDay, 15000),
+        isFalse,
+      );
+      // A new event uses the WIT journal day and existing cash across retries.
+      final dividend = currentDeal.cash(
+        cash,
+        kind: 'distribution',
+        date: cashDay,
+        gross: 15000,
+        net: 15000,
+        row: journal,
+      );
+      final staleLink = currentDeal.cash(
+        cash,
+        kind: 'distribution',
+        date: cashDay,
+        gross: 15000,
+        net: 15000,
+        row: journal,
+      );
+      final premature = currentDeal.cash(
+        cash,
+        kind: 'fee_payment',
+        date: cashDay,
+        gross: 900,
+        net: 900,
+      );
+      await api.queue.enqueue(premature);
+      await api.queue.requestCancellation(premature['key']);
+      expect(await api.queue.drain(api.exchange), ['cancelled']);
+      await api.queue.enqueue(dividend);
+      Future<Json> send(ServerSession session, Json command) =>
+          session.exchange(
+            '/transactions/reviewed',
+            body: command['body'],
+            key: command['key'],
+          );
+      final results = await Future.wait([
+        send(peer, dividend),
+        send(api, dividend),
+      ]);
+      expect(results.first['ids'], results.last['ids']);
+      expect(await api.queue.checkReceipts(api.exchange), ['ventureCash']);
+      await expectLater(send(peer, staleLink), denied);
+      var updatedCash = await load();
+      var dealWithCash = await VentureDealView.load(updatedCash, dealId);
+      final matchedEvent = dealWithCash.events.last;
+      expect(matchedEvent.transactions, [journal['id']]);
+      expect(matchedEvent.mode, 'linked');
+      expect(dealWithCash.distributions, 'Rp30.000');
+      expect(updatedCash.total, 113000);
+
+      final linkedRow = await VentureDealView.journalRow(
+        updatedCash,
+        journal['id'],
+      );
+      expect(linkedRow['transferNature'], 'transfer_to_venture');
+      final detach = dealWithCash.reconcile(
+        updatedCash,
+        matchedEvent,
+        linkedRow,
+        unlink: true,
+      );
+      expect(await updatedCash.submit(detach), ['ventureUnlink']);
+      updatedCash = await load();
+      dealWithCash = await VentureDealView.load(updatedCash, dealId);
+      expect(dealWithCash.events.last.mode, 'out_of_wallet');
+      expect(dealWithCash.distributions, 'Rp30.000');
+      expect(
+        dealWithCash.events
+            .firstWhere((e) => e.id == distribution.id)
+            .transactions,
+        isEmpty,
+      );
+      final restored = await VentureDealView.journalRow(
+        updatedCash,
+        journal['id'],
+      );
+      expect(restored['transferNature'], 'not_transfer');
+      expect(restored['amount'], 15000);
+      final attach = dealWithCash.reconcile(
+        updatedCash,
+        dealWithCash.events.last,
+        restored,
+      );
+      expect(await updatedCash.submit(attach), ['ventureLink']);
+      final afterFeeCash = await post(-1250, 'Biaya uji');
+      final expense = (await afterFeeCash.journal(search: 'Biaya uji')).single;
+      final withFee = await VentureDealView.load(afterFeeCash, dealId);
+      final fee = withFee.cash(
+        afterFeeCash,
+        kind: 'fee_payment',
+        date: cashDay,
+        gross: 1250,
+        net: 1250,
+        row: expense,
+      );
+      expect(await afterFeeCash.submit(fee), ['ventureCash']);
+      final reconciled = await load();
+      expect(reconciled.total, 111750);
+      expect(await reconciled.journal(), hasLength(6));
+      final end = await VentureDealView.load(reconciled, dealId);
+      expect(end.cost, 'Rp125.250,25');
+      expect(end.events.last.transactions, [expense['id']]);
       final other = connect();
       await register(other);
+      await expectLater(
+        send(other, fee),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
+      );
       await expectLater(
         VentureDealView.load(await ServerBook.load(other), dealId),
         throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),

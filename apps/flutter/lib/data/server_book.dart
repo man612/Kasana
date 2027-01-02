@@ -99,6 +99,7 @@ class ServerBook {
     String? bank,
     String? billCandidateFor,
     DateTime? month,
+    DateTime? day,
   }) async {
     final n = RegExp(
       r'^(?:[+−-]?Rp\s*)?(\d{1,12}|\d{1,3}(?:\.\d{3}){1,3})$',
@@ -117,7 +118,13 @@ class ServerBook {
           'amountLte': n,
         } else if (search.trim().isNotEmpty)
           'noteSearch': search.trim(),
-        if (month != null) ...{
+        if (day != null) ...{
+          'from': instantOf(day, zone).toIso8601String(),
+          'to': instantOf(
+            day.add(const Duration(days: 1)),
+            zone,
+          ).subtract(const Duration(milliseconds: 1)).toIso8601String(),
+        } else if (month != null) ...{
           'from': instantOf(
             DateTime.utc(month.year, month.month),
             zone,

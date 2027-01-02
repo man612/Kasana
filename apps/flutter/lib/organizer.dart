@@ -95,7 +95,7 @@ extension _Organizer on _ServerPageState {
     final generation = _generation;
     final deal = await VentureDealView.load(book, id);
     if (!mounted || !active(generation)) return;
-    final edit = await sheet<bool>(
+    final edit = await sheet<String>(
       context,
       deal.name,
       (c) => [
@@ -117,8 +117,12 @@ extension _Organizer on _ServerPageState {
           gap(12),
           LajurAction(
             deal.events.isEmpty ? 'Catat investasi awal' : 'Catat valuasi',
-            () => Navigator.pop(c, true),
+            () => Navigator.pop(c, 'value'),
           ),
+        ],
+        if (deal.editable && pending.isEmpty && deal.events.isNotEmpty) ...[
+          gap(8),
+          LajurAction('Catat arus investasi', () => Navigator.pop(c, 'cash')),
         ],
         gap(14),
         txt('Peristiwa investasi', 16, white, 650),
@@ -127,22 +131,7 @@ extension _Organizer on _ServerPageState {
           gap(10),
           group(
             [
-              txt(
-                switch (event.kind) {
-                  'initial_investment' => 'Investasi awal',
-                  'capital_call' => 'Tambahan modal',
-                  'capital_refund' => 'Pengembalian modal',
-                  'distribution' => 'Distribusi',
-                  'nav_update' => 'Pembaruan valuasi',
-                  'exit' => 'Divestasi',
-                  'writedown' => 'Penurunan nilai',
-                  'fee_payment' => 'Biaya investasi',
-                  _ => 'Peristiwa lain',
-                },
-                14,
-                white,
-                620,
-              ),
+              txt(ventureKind(event.kind), 14, white, 620),
               gap(4),
               txt(
                 '${dateLabel(event.date)} · ${switch (event.mode) {
@@ -159,6 +148,23 @@ extension _Organizer on _ServerPageState {
                 info('Nilai setelah peristiwa', value, inset: 6),
               if (event.notes case final notes? when notes.isNotEmpty)
                 txt(notes),
+              if (pending.isEmpty && deal.revision != null) ...[
+                if (event.mode == 'out_of_wallet' &&
+                    event.wholeNet != null &&
+                    event.transactions.isEmpty)
+                  TextButton(
+                    onPressed: () => Navigator.pop(c, 'link:${event.id}'),
+                    child: const Text('Tautkan mutasi jurnal'),
+                  ),
+                if (event.mode == 'linked') ...[
+                  txt('${event.transactions.length} mutasi tertaut', 12, muted),
+                  if (event.transactions.length == 1)
+                    TextButton(
+                      onPressed: () => Navigator.pop(c, 'unlink:${event.id}'),
+                      child: const Text('Periksa tautan jurnal'),
+                    ),
+                ],
+              ],
             ],
             color: raised,
             pad: 12,
@@ -166,7 +172,18 @@ extension _Organizer on _ServerPageState {
         ],
       ],
     );
-    if (edit != true || !mounted || !active(generation)) return;
+    if (edit == null || !mounted || !active(generation)) return;
+    if (edit == 'cash') return _ventureCash(deal, generation);
+    if (edit != 'value') {
+      final [action, eventId] = edit.split(':');
+      final event = deal.events.singleWhere((row) => row.id == eventId);
+      return _reconcileVenture(
+        deal,
+        event,
+        generation,
+        unlink: action == 'unlink',
+      );
+    }
     if (deal.events.isEmpty) {
       await submit(deal.command(), 'Periksa investasi awal', [
         info('Investasi', deal.name),
@@ -208,6 +225,183 @@ extension _Organizer on _ServerPageState {
       info('Tanggal', dateLabel(date)),
       txt('Valuasi dicatat tanpa arus kas.', 13, muted),
     ]);
+  }
+
+  Future<Json?> _pickVentureJournal(
+    String kind,
+    DateTime date,
+    int amount,
+    int generation,
+  ) async {
+    for (var offset = 0; mounted && active(generation); offset += pageSize) {
+      final rows = await book.journal(
+        search: '$amount',
+        day: date,
+        offset: offset,
+      );
+      if (!mounted || !active(generation)) return null;
+      final candidates = rows.where(
+        (r) => VentureDealView.candidate(book, r, kind, date, amount),
+      );
+      final chosen = await sheet<Json>(
+        context,
+        'Pilih mutasi jurnal',
+        (c) => [
+          info('Tanggal · ${zones[book.zone]}', dateLabel(date)),
+          info(ventureInflow(kind) ? 'Pemasukan' : 'Pengeluaran', rp(amount)),
+          if (candidates.isEmpty)
+            txt('Belum ada mutasi yang cocok di halaman ini.', 13, muted),
+          for (final row in candidates)
+            InkWell(onTap: () => Navigator.pop(c, row), child: _movement(row)),
+          if (rows.length == pageSize)
+            TextButton(
+              onPressed: () => Navigator.pop(c, <String, dynamic>{}),
+              child: const Text('Halaman berikutnya'),
+            ),
+        ],
+      );
+      if (chosen == null || chosen.isNotEmpty) return chosen;
+    }
+    return null;
+  }
+
+  Future<void> _reconcileVenture(
+    VentureDealView deal,
+    VentureEvent event,
+    int generation, {
+    required bool unlink,
+  }) async {
+    final row = unlink
+        ? await VentureDealView.journalRow(book, event.transactions.single)
+        : await _pickVentureJournal(
+            event.kind,
+            event.date,
+            event.wholeNet!,
+            generation,
+          );
+    if (row == null || !mounted || !active(generation)) return;
+    await submit(
+      deal.reconcile(book, event, row, unlink: unlink),
+      unlink ? 'Periksa pelepasan tautan' : 'Periksa tautan jurnal',
+      [
+        info('Investasi', deal.name),
+        info('Peristiwa', ventureKind(event.kind)),
+        _movement(row),
+        txt(
+          unlink
+              ? 'Mutasi kembali ke klasifikasi jurnal semula. Peristiwa tersimpan di luar buku kas dan saldo rekening tetap.'
+              : 'Mutasi yang sudah tercatat akan menjadi arus investasi. Saldo rekening tetap.',
+          13,
+          muted,
+        ),
+      ],
+    );
+  }
+
+  Future<void> _ventureCash(VentureDealView deal, int generation) async {
+    final kind = await sheet<String>(
+      context,
+      'Catat arus investasi',
+      (c) => [
+        for (final entry in ventureCashKinds.entries)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(entry.value),
+            onTap: () => Navigator.pop(c, entry.key),
+          ),
+      ],
+    );
+    if (kind == null || !mounted || !active(generation)) return;
+    final today = localTime(widget.clock(), book.zone);
+    final carries = kind == 'distribution' || kind == 'exit';
+    String? positive(String text) =>
+        (int.tryParse(text) ?? 0) > 0 ? null : 'Isi rupiah lebih dari nol.';
+    final fields = await _form(
+      context,
+      ventureKind(kind),
+      {
+        'gross': _Field(
+          carries ? 'Bruto (Rp)' : 'Nominal (Rp)',
+          numeric: true,
+          validate: positive,
+        ),
+        if (carries)
+          'net': _Field(
+            'Bersih diterima (Rp)',
+            numeric: true,
+            validate: positive,
+          ),
+        if (kind == 'exit')
+          'value': _Field(
+            'Nilai tersisa (Rp)',
+            numeric: true,
+            optional: true,
+            validate: (s) =>
+                int.tryParse(s) == null ? 'Isi nilai, termasuk nol.' : null,
+          ),
+        'date': _Field(
+          'Tanggal (YYYY-MM-DD)',
+          initial: dayOf(today),
+          validate: (s) {
+            final date = parseCalendarDate(s);
+            if (date == null) return 'Gunakan format YYYY-MM-DD.';
+            if (date.isAfter(today)) return 'Tanggal belum tiba.';
+            if (date.isBefore(deal.events.last.date)) {
+              return 'Pilih tanggal sejak peristiwa terakhir.';
+            }
+            return null;
+          },
+        ),
+        'mode': _Field(
+          'Sumber pencatatan',
+          choices: {
+            if (book.usable.isNotEmpty) 'linked': 'Mutasi jurnal',
+            'outside': 'Di luar buku kas',
+          },
+        ),
+      },
+      hint: carries
+          ? 'Isi nilai bersih sesuai bukti pembayaran. Server memeriksa perhitungan bagi hasil.'
+          : null,
+    );
+    if (fields == null || !mounted || !active(generation)) return;
+    final gross = int.parse(fields['gross']!);
+    final net = carries ? int.parse(fields['net']!) : gross;
+    if (net > gross) {
+      warn('Nominal bersih melebihi bruto.');
+      return;
+    }
+    final date = parseCalendarDate(fields['date'])!;
+    final linked = fields['mode'] == 'linked';
+    final row = linked
+        ? await _pickVentureJournal(kind, date, net, generation)
+        : null;
+    if ((linked && row == null) || !mounted || !active(generation)) return;
+    final value = int.tryParse(fields['value'] ?? '');
+    await submit(
+      deal.cash(
+        book,
+        kind: kind,
+        date: date,
+        gross: gross,
+        net: net,
+        value: value,
+        row: row,
+      ),
+      'Periksa ${ventureKind(kind).toLowerCase()}',
+      [
+        info('Investasi', deal.name),
+        info('Tanggal · ${zones[book.zone]}', dateLabel(date)),
+        info(carries ? 'Bruto' : 'Nominal', rp(gross)),
+        if (carries) info('Bersih diterima', rp(net)),
+        if (value != null) info('Nilai tersisa', rp(value)),
+        if (row != null)
+          _movement(row)
+        else
+          txt('Dicatat di luar buku kas.', 13, muted),
+        txt('Saldo rekening tetap.', 13, muted),
+      ],
+    );
   }
 
   String _principal(Json row) {
