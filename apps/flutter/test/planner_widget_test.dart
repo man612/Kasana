@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lajur/book.dart';
 import 'package:lajur/controller.dart';
@@ -124,6 +127,22 @@ void main() {
       await press('Ekspor hasil CSV');
       expect(find.text('Sertakan catatan'), findsOneWidget);
       await back();
+      const documents = MethodChannel('id.lajur.lab.lajur/csv');
+      final messenger = t.binding.defaultBinaryMessenger;
+      String? saved;
+      messenger.setMockMethodCallHandler(documents, (call) async {
+        expect(call.method, 'save');
+        expect(call.arguments['name'], 'LAJUR-jurnal-lokal.csv');
+        saved = utf8.decode(call.arguments['bytes'] as Uint8List);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(documents, null));
+      await tap(key('journal-tools'));
+      await press('Ekspor hasil CSV');
+      await press('Sertakan catatan');
+      expect(saved, isNull);
+      await press('Simpan berkas CSV');
+      expect(saved, contains('"Kopi"'));
       await tap(key('privacy'));
       expect(key('journal-tools'), findsNothing);
       expect(t.takeException(), isNull);

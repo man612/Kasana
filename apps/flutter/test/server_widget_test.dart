@@ -871,6 +871,55 @@ void main() {
     expect(csv, contains('""halo""'));
     expect(journalCsv(rows, 2, names, notes: false), isNot(contains('rumus')));
   });
+  testWidgets('Simpan jurnal server di Android, batal dan konfirmasi', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 640);
+    addTearDown(t.view.reset);
+    final api = ServerSession(
+      Uri.parse('https://synthetic.invalid'),
+      Memory(),
+      adapter: _Fixture()..includeRows = true,
+    );
+    addTearDown(api.close);
+    const documents = MethodChannel('id.lajur.lab.lajur/csv');
+    final messenger = t.binding.defaultBinaryMessenger;
+    var attempts = 0;
+    messenger.setMockMethodCallHandler(documents, (call) async {
+      expect(call.method, 'save');
+      expect(call.arguments['name'], 'LAJUR-jurnal-server.csv');
+      final csv = utf8.decode(call.arguments['bytes'] as Uint8List);
+      expect(csv, contains('"Tunai";-1200'));
+      expect(csv, isNot(contains('Rahasia')));
+      expect(csv, isNot(contains('Nasi')));
+      return ++attempts == 2;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(documents, null));
+    await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: true)));
+    await t.pumpAndSettle();
+    Future<void> choose(Finder target) async {
+      await t.ensureVisible(target.last);
+      await t.pumpAndSettle();
+      await t.tap(target.last);
+      await t.pumpAndSettle();
+    }
+
+    await choose(find.text('Masuk'));
+    expect(find.text('Ekspor halaman CSV'), findsNothing);
+    await choose(find.byTooltip('Buka nominal'));
+    for (final saved in [false, true]) {
+      await choose(find.text('Ekspor halaman CSV'));
+      await choose(find.text('Waktu, rekening dan rupiah'));
+      await choose(find.text('Simpan berkas CSV'));
+      expect(
+        find.text('Berkas CSV disimpan.'),
+        saved ? findsOneWidget : findsNothing,
+      );
+    }
+    expect(attempts, 2);
+    expect(t.takeException(), isNull);
+  });
   for (final error in [409, 503]) {
     testWidgets('Kirim ulang sesuai persetujuan · $error', (t) async {
       t.view.devicePixelRatio = 1;

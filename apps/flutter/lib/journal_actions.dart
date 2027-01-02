@@ -1,9 +1,9 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'book.dart';
 import 'components.dart';
 import 'controller.dart';
+import 'csv_export.dart';
 import 'data/ledger.dart';
 
 String localCsv(Book book, List<Line> lines, {required bool notes}) {
@@ -262,14 +262,14 @@ class JournalActions {
       return;
     }
     var notes = false;
-    final ok = await sheet<bool>(
+    final destination = await sheet<CsvDestination>(
       context,
       'Periksa ekspor',
       (c) => [
         txt('${rows.length} transaksi · ${zones[book.zone]}', 16, white, 640),
         gap(10),
         txt(
-          'Nama rekening dan nominal akan disalin ke papan klip. Aplikasi lain dapat membacanya. Gunakan hanya data percobaan.',
+          'CSV memuat nama rekening dan nominal. Aplikasi lain dapat membaca papan klip.',
           13,
           muted,
         ),
@@ -280,17 +280,19 @@ class JournalActions {
             onChanged: (v) => set(() => notes = v),
           ),
         ),
-        LajurAction('Salin CSV', () => Navigator.pop(c, true)),
+        ...csvDestinations(c),
       ],
     );
-    if (ok == true && context.mounted) {
+    if (destination != null && context.mounted) {
       try {
-        await Clipboard.setData(
-          ClipboardData(text: localCsv(book, rows, notes: notes)),
+        final message = await exportJournalCsv(
+          localCsv(book, rows, notes: notes),
+          JournalCsvName.local,
+          destination,
         );
-        notice('CSV disalin ke papan klip.');
+        if (message != null) notice(message);
       } catch (_) {
-        notice('CSV belum tersalin.');
+        notice('Ekspor CSV belum berhasil.');
       }
     }
   }

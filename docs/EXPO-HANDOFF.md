@@ -1,5 +1,11 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · simpan jurnal CSV ke berkas Android
+
+Lanjutan dari [8cc4c34ac](https://github.com/man612/Kasana/commit/8cc4c34acf74c46339f4267276df766edaebda06). Ekspor jurnal lokal dan halaman server menawarkan **Simpan berkas CSV** lewat pemilih dokumen Android. Papan klip tetap tersedia sebagai pilihan. Catatan disertakan atas pilihan pengguna. Sistem Android menentukan lokasi dan nama akhir dokumen.
+
+Uji host memakai data sintetis untuk memeriksa konfirmasi, pilihan catatan, lingkup halaman server dan hasil batal. Penulisan ke penyedia dokumen di Moto G45 masih perlu uji perangkat.
+
 ## Flutter · valuasi dan riwayat investasi privat
 
 Lanjutan dari [7e9463164](https://github.com/man612/Kasana/commit/7e9463164e144d449f712df0bb095e095d092b10). **Investasi privat** menampilkan nilai tercatat, biaya perolehan, distribusi, laba atau rugi, serta riwayat peristiwa IDR. API mengirim riwayat dan metrik dari pembacaan yang sama. Saat valuasi belum tersedia, layar memberi label pada estimasi biaya perolehan dikurangi distribusi.

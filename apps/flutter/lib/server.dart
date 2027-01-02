@@ -9,6 +9,7 @@ import 'book.dart';
 import 'book_day.dart';
 import 'components.dart';
 import 'controller.dart';
+import 'csv_export.dart';
 import 'data/bills.dart';
 import 'data/bridge.dart';
 import 'data/ledger.dart';
@@ -771,24 +772,31 @@ class _ServerPageState extends State<ServerPage> with WidgetsBindingObserver {
     ], -1);
     if (!mounted || choice == null || hidden) return;
     final csv = journalCsv(rows, book.zone, sources, notes: choice == 1);
-    if (!await _review(context, 'Salin ${rows.length} baris?', [
-          txt(
-            'Hanya halaman dan filter aktif. Aplikasi lain mungkin bisa membaca papan klip.',
-            13,
-            muted,
-          ),
-          gap(12),
-          txt(csv, 12),
-        ], action: 'Salin CSV') ||
-        !mounted ||
-        hidden) {
-      return;
-    }
+    final destination = await sheet<CsvDestination>(
+      context,
+      'Ekspor ${rows.length} baris',
+      (c) => [
+        txt(
+          'CSV memuat halaman dan filter aktif. Aplikasi lain dapat membaca papan klip.',
+          13,
+          muted,
+        ),
+        gap(12),
+        txt(csv, 12),
+        gap(12),
+        ...csvDestinations(c),
+      ],
+    );
+    if (!mounted || hidden || destination == null) return;
     try {
-      await Clipboard.setData(ClipboardData(text: csv));
-      if (mounted) warn('CSV disalin ke papan klip.');
+      final message = await exportJournalCsv(
+        csv,
+        JournalCsvName.server,
+        destination,
+      );
+      if (mounted && message != null) warn(message);
     } catch (_) {
-      if (mounted) warn('Tidak bisa menyalin CSV.');
+      if (mounted) warn('Ekspor CSV belum berhasil.');
     }
   }
 
