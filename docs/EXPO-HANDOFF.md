@@ -2,6 +2,14 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · riwayat kemajuan target tabungan
+
+Lanjutan dari [64a9497d](https://github.com/man612/Kasana/commit/64a9497d10e319146d8b3c3787f4cd8412c9027c). Di **Rencana, aset dan pengaturan → Target tabungan**, pilih target IDR untuk membuka saldo teralokasi saat ini, sisa target dan perubahan antarsaldo akhir bulan sampai sen. Riwayat memakai tanggal laporan server serta pembagian rekening yang berlaku sekarang. Periode sebelum semua rekening punya data dan bulan berjalan dikecualikan. Lembar riwayat bersifat baca-saja.
+
+Uji sintetis mencocokkan alokasi dua rekening, penurunan Rp25,25, saldo terkini Rp225,75 dan penolakan akses pengguna lain. [320 dp](review-flutter-indonesia/target/320-riwayat-target.png) dan [393 dp](review-flutter-indonesia/target/393-riwayat-target.png) mencakup rincian, riwayat kosong dan Back.
+
+Berikutnya, lanjutkan inventaris umum dan perubahan nilai yang tercatat di matriks, lalu koreksi jadwal kompleks. Formulir Flutter untuk target server masih memakai satu rekening. Riwayat perubahan pembagian rekening target masih terbuka.
+
 ## Flutter · selaraskan batas anggaran gabungan
 
 Lanjutan dari [a952dc852](https://github.com/man612/Kasana/commit/a952dc852df941610693cf14309eb688c2e3e5e7). **Anggaran kategori → Tambah gabungan** meninjau anggota dan periode efektif sebelum membuat baris server. **Selaraskan batas → Ke server** menjumlahkan batas lokal positif untuk kategori yang dipasangkan di semua rekening rencana. Pengiriman gabungan memakai nama dan keanggotaan baris yang ditinjau. **Ke perangkat** menawarkan penyalinan untuk baris satu kategori.

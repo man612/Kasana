@@ -1,5 +1,9 @@
 # LAJUR. · Keputusan desain Yasman
 
+## Draf Flutter · riwayat kemajuan target tabungan
+
+Saldo teralokasi saat ini menjadi angka utama. Target dan sisa rata kanan, diikuti saldo akhir bulan dari yang terbaru serta perubahan dari akhir bulan sebelumnya. Lihat [320 dp](docs/review-flutter-indonesia/target/320-riwayat-target.png) dan [393 dp](docs/review-flutter-indonesia/target/393-riwayat-target.png).
+
 ## Draf Flutter · batas anggaran gabungan
 
 Baris gabungan menempatkan nama dan batas tiap kategori di samping jumlah yang akan dikirim. Pemilih arah dan ringkasan tujuan mengikuti rancangan penyalinan anggaran. Tangkapan sintetis [320 dp](docs/review-flutter-indonesia/anggaran/320-batas-gabungan.png) dan [393 dp](docs/review-flutter-indonesia/anggaran/393-batas-gabungan.png).

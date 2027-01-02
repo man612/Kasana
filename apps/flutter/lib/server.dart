@@ -22,6 +22,7 @@ import 'data/organizer.dart';
 import 'data/overview.dart';
 import 'data/portfolio_comparison.dart';
 import 'data/reviewed.dart';
+import 'data/savings_goal.dart';
 import 'data/session.dart';
 import 'data/server_book.dart';
 import 'data/statement.dart';
@@ -49,6 +50,7 @@ part 'server_cash_comparison.dart';
 part 'server_portfolio_comparison.dart';
 part 'server_import_history.dart';
 part 'server_contributions.dart';
+part 'server_savings_goal.dart';
 part 'server_duplicate_review.dart';
 part 'server_payees.dart';
 

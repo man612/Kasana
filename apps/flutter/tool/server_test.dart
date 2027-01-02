@@ -14,6 +14,7 @@ import 'package:lajur/data/statement.dart';
 import 'package:lajur/data/overview.dart';
 import 'package:lajur/data/organizer.dart';
 import 'package:lajur/data/reviewed.dart';
+import 'package:lajur/data/savings_goal.dart';
 import 'package:lajur/data/wealth.dart';
 import 'package:uuid/uuid.dart';
 
@@ -42,6 +43,79 @@ class Loopback implements HttpClientAdapter {
 }
 
 void main() {
+  test('Riwayat target memakai alokasi aktif dan akses pemilik', () async {
+    const uuid = Uuid();
+    Future<ServerSession> open() async {
+      final api = ServerSession(
+        Uri.parse('https://synthetic.invalid'),
+        Memory(),
+        adapter: Loopback(),
+      );
+      addTearDown(api.close);
+      await api.login(
+        '${uuid.v4()}@example.test',
+        uuid.v4(),
+        name: 'Uji target',
+      );
+      return api;
+    }
+
+    final api = await open(), outsider = await open();
+    Future<String> account(String name) async =>
+        (await api.exchange(
+              '/accounts',
+              body: {
+                'name': name,
+                'initialBalance': 0,
+                'currencyCode': 'IDR',
+                'accountCategory': 'cash',
+              },
+            ))['id']
+            as String;
+    final a = await account('Tunai'), b = await account('Simpanan');
+    final goal = await api.exchange(
+      '/goals',
+      body: {
+        'name': 'Dana darurat',
+        'currencyCode': 'IDR',
+        'targetAmount': 500,
+        'accounts': [
+          {'accountId': a, 'sharePercent': 25},
+          {'accountId': b, 'sharePercent': 50},
+        ],
+      },
+    );
+    final path = '/goals/${goal['id']}';
+    final today = DateTime.parse(goal['insights']['input']['today']);
+    DateTime earlier(int months) =>
+        DateTime.utc(today.year, today.month - months, 10, 9);
+    Future<void> entry(String accountId, int delta, {DateTime? at}) async {
+      final book = await ServerBook.load(api);
+      final draft = book.entry(
+        source: accountId,
+        delta: delta,
+        note: 'Bukti uji target',
+        category: book.categories.first['id'],
+      );
+      if (at != null) draft['body']['payload']['time'] = at.toIso8601String();
+      await book.submit(draft);
+    }
+
+    await entry(a, 401, at: earlier(2));
+    await entry(b, 300, at: earlier(2));
+    await entry(a, -101, at: earlier(1));
+    await entry(a, 3);
+    final saved = await api.exchange(path);
+    expect(goalCurrentCents(saved), 22575);
+    final history = goalHistory(saved);
+    expect(history.take(2).map((month) => month.cents), [22500, 25025]);
+    expect(history.first.change, -2525);
+    expect(history.first.end, DateTime.utc(today.year, today.month, 0));
+    await expectLater(
+      outsider.exchange(path),
+      throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
+    );
+  });
   test(
     'Dua catatan mirip dipilih eksplisit dengan versi kedua mutasi',
     () async {

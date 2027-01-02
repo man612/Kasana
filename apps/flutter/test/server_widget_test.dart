@@ -168,6 +168,59 @@ class _Fixture implements HttpClientAdapter {
               'currentBalance': balance,
             },
         ];
+      case '/goals':
+        result = [
+          {
+            'id': 'target',
+            'name': 'Dana darurat',
+            'currencyCode': 'IDR',
+            'targetAmount': 500,
+          },
+          {
+            'id': 'empty',
+            'name': 'Target baru',
+            'currencyCode': 'IDR',
+            'targetAmount': 100,
+          },
+          {
+            'id': 'abroad',
+            'name': 'Mata uang lain',
+            'currencyCode': 'USD',
+            'targetAmount': 20,
+          },
+        ];
+      case '/goals/target':
+        expectSync(options.method, 'GET');
+        result = {
+          'name': 'Dana darurat',
+          'currencyCode': 'IDR',
+          'targetAmount': 500,
+          'insights': {
+            'baseCurrencyCode': 'IDR',
+            'currentValue': 225.75,
+            'monthEndValues': [150, 250.25, 225, 225.75],
+            'input': {
+              'today': '2027-02-03',
+              'months': [
+                '2026-11-30',
+                '2026-12-31',
+                '2027-01-31',
+                '2027-02-03',
+              ],
+              'accounts': [
+                {'firstDataDate': '2026-11-14'},
+                {'firstDataDate': '2026-12-08'},
+              ],
+            },
+          },
+        };
+      case '/goals/empty':
+        result = {
+          'name': 'Target baru',
+          'currencyCode': 'IDR',
+          'targetAmount': 100,
+          'insights': null,
+        };
       case '/budget-plans':
         result = [plan];
       case '/budget-plans/test':
@@ -2082,6 +2135,53 @@ void main() {
         await choose('Simpan berkas CSV');
         expect(attempts, 2);
         expect(find.text('Berkas CSV disimpan.'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+      testWidgets('Riwayat target tabungan di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture();
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        final shot = GlobalKey();
+        await t.pumpWidget(page(shot, ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        await choose('Masuk');
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Target tabungan');
+        expect(find.text('Mata uang lain'), findsNothing);
+        await choose('Dana darurat');
+        expect(find.text('Rp225,75'), findsOneWidget);
+        expect(find.text('Rp274,25'), findsOneWidget);
+        expect(find.text('Turun Rp25,25'), findsOneWidget);
+        expect(find.text('31 Jan 2027'), findsOneWidget);
+        expect(find.text('31 Des 2026'), findsOneWidget);
+        expect(find.text('30 Nov 2026'), findsNothing);
+        expect(find.text('3 Feb 2027'), findsNothing);
+        await capture(t, shot, width, 'riwayat-target');
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Target tabungan');
+        await choose('Target baru');
+        expect(
+          find.text('Riwayat akhir bulan belum tersedia.'),
+          findsOneWidget,
+        );
+        expect(fixture.posts, 0);
         expect(t.takeException(), isNull);
       });
       testWidgets('Kontribusi investasi tercatat di $width dp', (t) async {

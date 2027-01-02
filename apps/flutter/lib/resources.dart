@@ -20,6 +20,7 @@ enum _Family {
 
 extension _Resources on _ServerPageState {
   Future<void> resources() async {
+    final generation = _generation;
     final choice = await options(context, 'Kelola buku', [
       for (final family in _Family.values) family.title,
       for (final section in Collection.values) section.title,
@@ -42,10 +43,12 @@ extension _Resources on _ServerPageState {
         _ => kind.path,
       };
       final data = await api.request(pathForList);
-      if (!mounted || hidden) return;
+      if (!mounted || !active(generation)) return;
       final items = rowsOf(data is Json ? data['data'] : data).where(
         (row) => kind == _Family.debts
             ? book.ownsLoan(row)
+            : kind == _Family.goals
+            ? row['currencyCode'] == 'IDR'
             : kind != _Family.bills ||
                   (row['userId'] == api.owner.actor &&
                       row['isActive'] is bool &&
@@ -77,7 +80,10 @@ extension _Resources on _ServerPageState {
                     _Family.debts =>
                       'Sisa ${rp(-rupiah(row['currentBalance']))} · ${row['loanDetails']['interestRate']}% per tahun',
                     _Family.goals =>
-                      '${row['insights'] == null ? '—' : rp(rupiah(row['insights']['currentValue']))} dari ${rp(rupiah(row['targetAmount']))}',
+                      '${switch (goalCurrentCents(row)) {
+                        final cents? => reportRupiah(cents),
+                        null => '—',
+                      }} dari ${reportRupiah(reportCents(row['targetAmount']))}',
                     _Family.vehicles =>
                       '${row['year']} · ${row['currentMileage'] ?? 0} km',
                     _Family.trash =>
@@ -90,16 +96,16 @@ extension _Resources on _ServerPageState {
                   12,
                   muted,
                 ),
-                onTap: kind == _Family.goals
-                    ? null
-                    : () => Navigator.pop(c, row),
+                onTap: () => Navigator.pop(c, row),
               ),
         ],
       );
-      if (!mounted || selected == null) return;
+      if (!mounted || !active(generation) || selected == null) return;
       if (selected.isEmpty) return await createResource(kind);
       final path = '${kind.path}/${selected['id']}';
       switch (kind) {
+        case _Family.goals:
+          await showSavingsGoal(path, generation);
         case _Family.debts:
           await showLoan(selected['id']);
         case _Family.bills:
