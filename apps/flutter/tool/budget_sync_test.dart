@@ -246,6 +246,64 @@ void budgetSync({required bool grouped}) {
       [for (int i = 0; i < 3; i++) saved[limitKey(month, i)]],
       [23000, 34000, 3],
     );
+    Future<BudgetTotal> total() => book.budgetTotal(id, period);
+    final empty = await total();
+    expect(empty.value, 0);
+    await db.configure(limitKey(month), 82000);
+    final pending = await link.reviewTotal(empty);
+    await db.configure(limitKey(month), 83000);
+    await expectLater(
+      link.applyTotal(pending, upload: true, active: active),
+      conflict,
+    );
+    await link.applyTotal(
+      await link.reviewTotal(empty),
+      upload: true,
+      active: active,
+    );
+    final uploaded = await total();
+    expect(uploaded.value, 83000);
+    expect(uploaded.version, isNot(empty.version));
+    await expectLater(
+      phone.request(empty.path, method: 'PUT', body: empty.write(90000)),
+      conflict,
+    );
+    final stillThere = await phone.request(
+      empty.path,
+      method: 'PUT',
+      body: empty.write(83000),
+    ) as Json;
+    expect(stillThere['version'], uploaded.version);
+    await phone.request(
+      uploaded.path,
+      method: 'PUT',
+      body: uploaded.write(75000),
+    );
+    await expectLater(
+      link.applyTotal(pending, upload: false, active: active),
+      conflict,
+    );
+    await link.applyTotal(
+      await link.reviewTotal(await total()),
+      upload: false,
+      active: active,
+    );
+    expect((await db.preferences())[limitKey(month)], 75000);
+    final remote = await total();
+    await book.writeBudgetTotal(remote, 0);
+    await link.applyTotal(
+      await link.reviewTotal(await total()),
+      upload: false,
+      active: active,
+    );
+    expect((await db.preferences())[limitKey(month)] ?? 0, 0);
+    expect((await load()).pairs.map((p) => p.remote), [23000, 34000]);
+    await expectLater(
+      foreign.request(empty.path),
+      throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
+    );
+    await local.add(const Account('Rekening belum dipasangkan', 0, 0));
+    await expectLater(link.reviewTotal(await total()), throwsFormatException);
     expect(local.current.total, 100000);
     expect((await ServerBook.load(phone)).total, 100000);
     await foreign.logout();

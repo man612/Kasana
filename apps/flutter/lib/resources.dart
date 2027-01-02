@@ -402,6 +402,7 @@ extension _Resources on _ServerPageState {
     final actions = [
       'Tambah kategori',
       'Tambah gabungan',
+      'Batas total periode',
       if (bridge != null) 'Selaraskan batas',
     ];
     final pick = await options(context, 'Sisa anggaran', [
@@ -428,6 +429,9 @@ extension _Resources on _ServerPageState {
     } else {
       if (pick == 1) {
         return addBudgetGroup(path, periods[i]['startDate'], generation);
+      }
+      if (pick == 2) {
+        return reviewBudgetTotal(planId, periods[i]['id'], generation);
       }
       if (pick < actions.length) {
         return reviewLimits(planId, periods[i]['id']);

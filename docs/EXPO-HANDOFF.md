@@ -2,6 +2,12 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · batas total periode antar buku
+
+Di **Anggaran kategori → pilih periode → Batas total periode**, tetapkan plafon rupiah bulanan di server atau salin plafon antara server dan perangkat dengan tinjauan. Penyelarasan memerlukan zona sama dan pasangan seluruh rekening perangkat ke rekening anggaran. Nilai nol berarti tanpa batas. Batas kategori tersimpan tersendiri.
+
+Migrasi, analisis, uji Flutter 320 dan 393 dp, dua skenario API sintetis, typecheck dan lint lulus. Uji mencakup penolakan pasangan tidak lengkap, konflik dua sesi, salin ke kedua arah, pengosongan plafon dan pengulangan permintaan. Batas kategori dan saldo tetap sama. Berikutnya, lanjutkan periode pelacak pengeluaran non-AI.
+
 ## Flutter · inventaris barang
 
 Di **Rencana, aset dan pengaturan → Inventaris barang**, catat nama, harga beli IDR dan tanggal beli. Rincian menampilkan nilai tercatat serta riwayat penyesuaian menurut zona buku. Tinjauan memerinci nilai sebelumnya, nilai baru dan selisih. Inventaris menyimpan nilai hingga sen dan menerima nilai nol. Pengaitan ke laporan kekayaan masih terbuka.

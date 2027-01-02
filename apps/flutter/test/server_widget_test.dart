@@ -99,6 +99,8 @@ class _Fixture implements HttpClientAdapter {
   Json? inventoryValuation;
   Json? inventoryValueBody;
   int inventoryValueAttempts = 0;
+  int budgetTotal = 0;
+  int budgetTotalWrites = 0;
   int lookups = 0;
   int checks = 0;
   List<Json>? Function(List<String>)? batch;
@@ -494,6 +496,27 @@ class _Fixture implements HttpClientAdapter {
                   'assignedSource': 'override',
                 },
           ],
+        };
+      case '/budget-plans/test/periods/jan/total-limit':
+        if (options.method == 'PUT') {
+          final body = options.data as Json;
+          expectSync(body['name'], 'Rumah');
+          expectSync(body['zone'], 'WIB');
+          expectSync(body['before'], budgetTotal);
+          expectSync(body['accounts'], ['a1']);
+          expectSync(body['start'], '2027-01-01');
+          budgetTotal = body['value'] as int;
+          budgetTotalWrites++;
+        }
+        result = {
+          'planId': 'test',
+          'periodId': 'jan',
+          'name': 'Rumah',
+          'zone': 'WIB',
+          'start': '2027-01-01',
+          'accounts': ['a1'],
+          'value': budgetTotal,
+          'version': stamp,
         };
       case '/categories':
         result = [
@@ -3210,6 +3233,28 @@ void main() {
         expect(fixture.caps[0], combined);
         expect(fixture.writes, priorWrites + 1);
         expect(await db.preferences(), priorLocalLimits);
+        await db.configure(limitKey(month), 950000);
+        await openPeriod();
+        await tap('Batas total periode');
+        expect(find.text('Tanpa batas'), findsOneWidget);
+        await tap('Selaraskan batas total');
+        await tap('Ke server');
+        expect(find.text('Rp950.000'), findsNWidgets(2));
+        expect(fixture.budgetTotalWrites, 0);
+        await tap('Simpan');
+        expect(fixture.budgetTotal, 950000);
+        expect(fixture.budgetTotalWrites, 1);
+        fixture.budgetTotal = 910000;
+        await openPeriod();
+        await tap('Batas total periode');
+        await tap('Selaraskan batas total');
+        await tap('Ke perangkat');
+        expect(find.text('Rp910.000'), findsNWidgets(2));
+        await tap('Simpan');
+        expect(updates[limitKey(month)], 910000);
+        expect((await db.preferences())[limitKey(month)], 910000);
+        expect(fixture.budgetTotalWrites, 1);
+        expect(fixture.caps[0], combined);
         expect(t.takeException(), isNull);
       });
       testWidgets('Salin dua arah dan akses rekening di $width dp', (t) async {

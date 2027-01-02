@@ -15,6 +15,7 @@ import getSuggestionContext from '@controllers/budget-plans/get-suggestion-conte
 import getTrends from '@controllers/budget-plans/get-trends';
 import listPeriods from '@controllers/budget-plans/list-periods';
 import listPlans from '@controllers/budget-plans/list-plans';
+import { getPeriodTotalLimit, setPeriodTotalLimit } from '@controllers/budget-plans/period-total-limit';
 import restoreLine from '@controllers/budget-plans/restore-line';
 import restorePlan from '@controllers/budget-plans/restore-plan';
 import reviewLimits from '@controllers/budget-plans/review-limits';
@@ -43,6 +44,7 @@ router.get('/:planId', authenticateSession, getPlan);
 router.get('/:planId/trends', authenticateSession, getTrends);
 router.get('/:planId/periods', authenticateSession, listPeriods);
 router.get('/:planId/periods/:periodId', authenticateSession, getPeriodView);
+router.get('/:planId/periods/:periodId/total-limit', authenticateSession, getPeriodTotalLimit);
 router.get('/:planId/periods/:periodId/scheduled', authenticateSession, getScheduled);
 
 router.post('/', ...gatedWrite, createPlan);
@@ -65,6 +67,7 @@ router.put('/:planId/lines/:lineId/goal', ...gatedWrite, setLineGoal);
 router.delete('/:planId/lines/:lineId/goal', ...gatedWrite, deleteLineGoal);
 router.post('/:planId/lines/:lineId/goal/snooze', ...gatedWrite, snoozeLineGoal);
 router.put('/:planId/periods/:periodId/review-limits', ...gatedWrite, reviewLimits);
+router.put('/:planId/periods/:periodId/total-limit', ...gatedWrite, setPeriodTotalLimit);
 router.put('/:planId/periods/:periodId/lines/:lineId/assignment', ...gatedWrite, setAssignment);
 
 export default router;

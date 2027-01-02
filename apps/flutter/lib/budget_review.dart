@@ -1,6 +1,103 @@
 part of 'server.dart';
 
 extension _BudgetReview on _ServerPageState {
+  Future<void> reviewBudgetTotal(
+    String plan,
+    String period,
+    int generation,
+  ) async {
+    final current = book;
+    final total = await current.budgetTotal(plan, period);
+    if (!mounted || !active(generation)) return;
+    final link = bridge;
+    final choice = await sheet<bool>(
+      context,
+      'Batas total periode',
+      (c) => [
+        info('Anggaran', total.name),
+        info('Bulan buku', '${_billDate(dayOf(total.month))} · ${total.zone}'),
+        info('Batas server', _totalLimitLabel(total.value)),
+        gap(12),
+        LajurAction('Atur batas server', () => Navigator.pop(c, false)),
+        if (link != null)
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Selaraskan batas total'),
+          ),
+      ],
+    );
+    if (choice == null || !mounted || !active(generation)) return;
+    if (!choice) {
+      final fields = await _form(context, 'Atur batas server', {
+        'total': _Field(
+          'Batas total (Rp)',
+          numeric: true,
+          allowZero: true,
+          initial: '${total.value}',
+        ),
+      });
+      if (fields == null || !mounted || !active(generation)) return;
+      final value = int.parse(fields['total']!);
+      if (value == total.value) return warn('Batas total belum berubah.');
+      if (!await _review(context, 'Periksa batas total', [
+            info('Batas sebelumnya', _totalLimitLabel(total.value)),
+            info('Batas baru', _totalLimitLabel(value)),
+          ]) ||
+          !mounted ||
+          !active(generation)) {
+        return;
+      }
+      return changeView(() async {
+        await current.writeBudgetTotal(total, value);
+        notice = 'Batas total periode tersimpan.';
+      });
+    }
+    if (link == null) return;
+    try {
+      final seen = await link.reviewTotal(total);
+      if (!mounted || !active(generation)) return;
+      if (seen.local == total.value) {
+        return warn('Batas total kedua buku sudah sama.');
+      }
+      final direction = await options(context, 'Pilih arah penyalinan', [
+        'Ke server',
+        'Ke perangkat',
+      ], -1);
+      if (direction == null || !mounted || !active(generation)) return;
+      final upload = direction == 0;
+      final target = upload ? 'Server' : 'Perangkat';
+      if (!await _review(context, 'Periksa penyalinan batas total', [
+            info('Tujuan', target),
+            info('Batas server', _totalLimitLabel(total.value)),
+            info('Batas perangkat', _totalLimitLabel(seen.local)),
+            info(
+              'Batas di tujuan setelah salin',
+              _totalLimitLabel(upload ? seen.local : total.value),
+            ),
+          ]) ||
+          !mounted ||
+          !active(generation)) {
+        return;
+      }
+      await changeView(() async {
+        await link.applyTotal(
+          seen,
+          upload: upload,
+          active: () => active(generation),
+        );
+        if (!upload) {
+          widget.onLimits?.call({limitKey(total.month): total.value});
+        }
+        notice = 'Batas total periode disalin.';
+      });
+    } on FormatException catch (error) {
+      if (active(generation)) warn(error.message);
+    }
+  }
+
+  String _totalLimitLabel(int amount) =>
+      amount == 0 ? 'Tanpa batas' : rp(amount);
+
   Future<void> reviewLimits(String plan, String period) async {
     final generation = _generation;
     final link = bridge!;

@@ -1,5 +1,7 @@
 import { RecordId } from '@bt/shared/types';
 import { IdColumn } from '@common/types/id-column';
+import type { Money } from '@common/types/money';
+import { MoneyField } from '@common/types/money-column';
 import { Table, Column, Model, ForeignKey, BelongsTo, HasMany, DataType, Index } from 'sequelize-typescript';
 
 import BudgetAssignments from './budget-assignments.model';
@@ -26,6 +28,9 @@ export default class BudgetPeriods extends Model {
   /** Exclusive, equals the next period's start. */
   @Column({ type: DataType.DATEONLY, allowNull: false })
   endDate!: string;
+
+  @MoneyField({ storage: 'cents', allowNull: true })
+  declare totalLimit: Money | null;
 
   declare createdAt: Date;
   declare updatedAt: Date;

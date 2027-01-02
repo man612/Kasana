@@ -1,5 +1,147 @@
 part of 'bridge.dart';
 
+class BudgetTotal {
+  final String scope, planId, periodId, name, zone, version;
+  final DateTime month;
+  final List<String> accounts;
+  final int value;
+
+  BudgetTotal._(this.scope, this.planId, this.periodId, Json row)
+    : name = row['name'],
+      zone = row['zone'],
+      version = row['version'],
+      month = DateTime.parse(row['start']),
+      accounts = List.unmodifiable((row['accounts'] as List).cast<String>()),
+      value = rupiah(row['value']);
+
+  String get path => '/budget-plans/$planId/periods/$periodId/total-limit';
+
+  Json write(int value) => {
+    'name': name,
+    'start': dayOf(month),
+    'zone': zone,
+    'accounts': accounts,
+    'version': version,
+    'before': this.value,
+    'value': value,
+  };
+
+  String get stamp => jsonEncode(write(value));
+}
+
+extension ServerBudgetTotal on ServerBook {
+  Future<BudgetTotal> budgetTotal(String planId, String periodId) async {
+    final owner = session.owner.scope;
+    final row = await session.exchange(
+      '/budget-plans/$planId/periods/$periodId/total-limit',
+    );
+    if (owner != session.owner.scope ||
+        scope != owner ||
+        row['planId'] != planId ||
+        row['periodId'] != periodId) {
+      throw const Refusal(409);
+    }
+    return BudgetTotal._(owner, planId, periodId, row);
+  }
+
+  Future<void> writeBudgetTotal(BudgetTotal seen, int value) async {
+    if (session.owner.scope != seen.scope || value < 0 || value > maxValue) {
+      throw const Refusal(409);
+    }
+    final response = await session.request(
+      seen.path,
+      method: 'PUT',
+      body: seen.write(value),
+    );
+    if (response is! Json ||
+        response['planId'] != seen.planId ||
+        response['periodId'] != seen.periodId ||
+        response['value'] != value ||
+        session.owner.scope != seen.scope) {
+      throw const Refusal(502);
+    }
+  }
+}
+
+class BookTotalReview {
+  final BudgetTotal server;
+  final int local;
+  final String _mapping;
+  BookTotalReview._(this.server, this.local, this._mapping);
+}
+
+extension CompareBudgetTotal on BookBridge {
+  Future<BookTotalReview> reviewTotal(BudgetTotal seen) async {
+    if (scope != seen.scope || zones[book.zone] != seen.zone) {
+      throw const FormatException(
+        'Samakan zona pada anggaran dan buku perangkat.',
+      );
+    }
+    final rules = await db.rules(seen.scope);
+    final covered = [
+      for (final id in seen.accounts)
+        for (final rule in rules)
+          if (rule.source == id) rule,
+    ];
+    if (covered.isEmpty ||
+        covered.length != seen.accounts.length ||
+        covered.length != book.accounts.length ||
+        covered.any(
+          (rule) =>
+              rule.bank < 0 ||
+              rule.bank >= book.accounts.length ||
+              !server.usable.any((a) => a['id'] == rule.source),
+        )) {
+      throw const FormatException(
+        'Pasangkan semua rekening perangkat dengan rekening anggaran.',
+      );
+    }
+    final prefs = await db.preferences();
+    if (scope != seen.scope || zones[book.zone] != seen.zone) {
+      throw const Refusal(409);
+    }
+    return BookTotalReview._(
+      seen,
+      prefs[limitKey(seen.month)] ?? 0,
+      jsonEncode([
+        for (final rule in covered) [rule.source, rule.bank, rule.revision],
+      ]),
+    );
+  }
+
+  Future<void> applyTotal(
+    BookTotalReview seen, {
+    required bool upload,
+    required bool Function() active,
+  }) async {
+    final previous = seen.server;
+    if (!active() || seen.local == previous.value || scope != previous.scope) {
+      throw const Refusal(409);
+    }
+    final live = await server.budgetTotal(previous.planId, previous.periodId);
+    if (live.stamp != previous.stamp) throw const Refusal(409);
+    Future<void> recheck() async {
+      final current = await reviewTotal(live);
+      if (!active() ||
+          scope != previous.scope ||
+          current.local != seen.local ||
+          current._mapping != seen._mapping) {
+        throw const Refusal(409);
+      }
+    }
+
+    if (upload) {
+      await recheck();
+      await server.writeBudgetTotal(live, seen.local);
+    } else {
+      await db.transaction(() async {
+        await recheck();
+        await db.configure(limitKey(live.month), live.value);
+      });
+    }
+  }
+}
+
 class LimitPair {
   final int remote;
   final String id, name, source;
