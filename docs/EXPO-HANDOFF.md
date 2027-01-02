@@ -1,5 +1,11 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · kontribusi investasi tercatat
+
+Lanjutan dari [6a0c7505c](https://github.com/man612/Kasana/commit/6a0c7505ca906e991e9dff73f6b8a514032c6d0c). **Rencana, aset dan pengaturan → Kontribusi investasi** menampilkan setoran dikurangi penarikan portofolio server IDR. Pilih rentang sampai 24 bulan lalu buka periode untuk melihat rincian portofolio dan sisa pemasukan. Perpindahan antarportofolio dan hasil pasar dikecualikan sesuai kontrak laporan. Pendorong kekayaan dan kontribusi kini memakai zona pilihan yang sama saat mengelompokkan pemasukan dan pengeluaran pengguna.
+
+Empat skenario API sintetis, 27 uji unit backend dan 34 uji widget server lulus. Uji API mencocokkan setoran Rp1.250,75, penarikan Rp250,25, mutasi sebelum dan sesudah tengah malam WIT, refund lintas hari dan isolasi pemilik. [Draf tampilan 320 dan 393 dp](../DESIGN.md#draf-flutter--kontribusi-investasi-tercatat) masih menunggu tinjauan perangkat.
+
 ## Flutter · ekspor rekonsiliasi kekayaan
 
 Lanjutan dari [d916567df](https://github.com/man612/Kasana/commit/d916567df7a9bffacb6e268556f0895ff1e59815). **Kekayaan bersih → Rekonsiliasi → Ekspor ringkasan CSV** meninjau rentang, zona buku dan jumlah periode sebelum memilih berkas Android atau papan klip. CSV berasal dari angka laporan yang sedang ditampilkan. Semua kolom nominal memakai dua desimal, termasuk hasil negatif, mutasi privat dan sisa perubahan. Penanda harga dan kurs perkiraan ikut tercatat. Ekspor berisi ringkasan per periode.
@@ -10,7 +16,7 @@ Analisis Flutter dan 38 uji widget laporan serta buku server lulus. Uji 320 dan 
 
 Lanjutan dari [74f3c6c33](https://github.com/man612/Kasana/commit/74f3c6c33d2a42c3bffb5f99d1c1b10cf09f4f5d). **Rencana, aset dan pengaturan → Periksa mutasi → Riwayat impor Flutter** membaca bukti kelompok impor lama dan baru. Tiap kelompok menampilkan rekening asal, tanggal dalam zona buku, jumlah baris yang masih tersedia dan arus bersihnya. Rincian mempertahankan sen. Mutasi yang dipindah rekening, masuk Sampah atau dihapus dikecualikan. Kelompok tanpa mutasi yang tersedia tidak tampil. Riwayat dari format impor lain tetap bisa dibuka di menu yang sama.
 
-Tiga skenario API sintetis dan 136 uji Flutter lulus, termasuk 32 uji widget server. Skenario impor mencakup tiga kelompok, impor duplikat yang gagal atomik, saldo, pemilik lain menerima 404 dan jumlah tersisa setelah Sampah. [Draf tampilan](../DESIGN.md#draf-flutter--riwayat-impor-mutasi) diuji pada 320 dan 393 dp. Analisis, typecheck, lint berkas terkait dan pemeriksaan inventaris lulus.
+Tiga skenario API sintetis dan 136 uji Flutter lulus, termasuk 32 uji widget server. Skenario impor mencakup tiga kelompok, impor duplikat yang gagal atomik, saldo, pemilik lain menerima 404 dan jumlah tersisa setelah Sampah. [Draf tampilan](../DESIGN.md#draf-flutter--riwayat-impor-mutasi) diuji pada 320 dan 393 dp. Analisis, typecheck, lint berkas terkait dan pemeriksaan inventaris lulus. [CI dan build Android d916567df lulus](https://github.com/man612/Kasana/actions/runs/53293913528).
 
 [CI 74f3c6c33](https://github.com/man612/Kasana/actions/runs/53273521704) mengompilasi dan memverifikasi tanda tangan APK ARM64 debug, serta melampirkan [artefak](https://github.com/man612/Kasana/actions/runs/53273521704/artifacts/18456571035). Unduhan dari penyimpanan artefak ditolak HTTP 403 di Cloud, sehingga checksum berkas belum dicek ulang pada sesi ini. Windows Yasman berstatus offline saat dicek. Moto G45 dan iOS masih terbuka.
 

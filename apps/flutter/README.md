@@ -134,6 +134,8 @@ Di **Rencana, aset dan pengaturan → Kekayaan bersih**, pilih **Ubah rentang** 
 
 Di **Rekonsiliasi → Ekspor ringkasan CSV**, periksa rentang, zona dan jumlah periode. Simpan berkas di Android atau salin ke papan klip. CSV memakai nominal, sisa perubahan dan penanda perkiraan dari laporan yang ditampilkan.
 
+**Kontribusi investasi** membaca setoran dan penarikan portofolio dari buku server. Ubah rentang sampai 24 bulan, lalu buka periode untuk melihat sisa pemasukan dan rincian portofolio pada zona buku.
+
 Buka nominal lalu pilih **Ringkasan server**. Laporan dibaca saat dibuka, tanpa menambahkan saldo server ke saldo perangkat. Kekayaan bersih mengikuti penjumlahan aset dan kewajiban bertanda pada laporan enam bulan. Warna dan angka menunjukkan arah nilai, sedangkan panjang batang menunjukkan besarnya. Acuan harga yang tidak lengkap ditandai.
 
 Rekening tunai mencakup rekening aktif milik sendiri yang masuk statistik. Tersedia hingga lima rencana pribadi selain transfer dari halaman pertama dan lima tagihan aktif terjadwal. Rencana dan tagihan tidak ditambahkan ke saldo. Tutup dan buka kembali untuk memperbarui angka.

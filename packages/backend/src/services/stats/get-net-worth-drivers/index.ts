@@ -8,6 +8,7 @@ import {
   asCents,
 } from '@bt/shared/types';
 import { Money } from '@common/types/money';
+import type { IndonesiaZone } from '@common/utils/indonesia-zone';
 import { UnexpectedError } from '@js/errors';
 import { logger } from '@js/utils';
 import Securities from '@models/investments/securities.model';
@@ -57,6 +58,7 @@ interface GetNetWorthDriversParams {
   from: string;
   to: string;
   granularity: NetWorthDriversGranularity;
+  timezone?: IndonesiaZone;
   /**
    * Optional subset of the user's enabled portfolios to scope the investment slice
    * to (holdings, portfolio cash, flows, growth, and the unpriced-securities
@@ -411,6 +413,7 @@ export const getNetWorthDrivers = async ({
   to,
   granularity,
   portfolioIds,
+  timezone,
 }: GetNetWorthDriversParams): Promise<NetWorthDriversResultCents> => {
   const buckets = generatePeriodBuckets({ from, to, granularity });
 
@@ -433,7 +436,7 @@ export const getNetWorthDrivers = async ({
 
     return Promise.all([
       // Savings intake — real income and expense only, transfers dropped, user-wide.
-      fetchSavingsTransactions({ userId, from, to }),
+      fetchSavingsTransactions({ userId, from, to, timezone }),
       calculateInvestmentSlice({
         userId,
         boundaryDates,
@@ -458,6 +461,7 @@ export const getNetWorthDrivers = async ({
     transactions: savingsIntake.rows,
     refundPairs: savingsIntake.refundPairs,
     buckets,
+    timezone,
   });
 
   const accountsCentsByDate = new Map(accountsBalanceHistory.map((item) => [item.date, asCents(item.amount)]));

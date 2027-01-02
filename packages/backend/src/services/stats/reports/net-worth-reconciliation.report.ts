@@ -48,7 +48,7 @@ export const getNetWorthReconciliationReport = withTransaction(
         granularity: 'monthly',
       }),
       getNetWorthHistoryReport(range),
-      getNetWorthDriversReport(range),
+      getNetWorthDriversReport({ ...range, timezone: zone }),
       accountIds.length
         ? getCashFlowReport({
             ...range,

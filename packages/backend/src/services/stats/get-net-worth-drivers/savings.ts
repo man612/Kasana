@@ -1,5 +1,6 @@
 import { type Cents, TRANSACTION_TYPES, asCents } from '@bt/shared/types';
 import type { Money } from '@common/types/money';
+import type { IndonesiaZone } from '@common/utils/indonesia-zone';
 import { type CategoryRefundPair, refundLegs } from '@services/stats/category-allocation';
 import { type PeriodBucket, findBucketIndex } from '@services/stats/utils';
 
@@ -31,15 +32,17 @@ export const accumulateSavings = ({
   transactions,
   buckets,
   refundPairs = [],
+  timezone,
 }: {
   transactions: SavingsTransactionRow[];
   buckets: PeriodBucket[];
   refundPairs?: CategoryRefundPair[];
+  timezone?: IndonesiaZone;
 }): SavingsCents[] => {
   const savings: SavingsCents[] = buckets.map(() => ({ income: asCents(0), expenses: asCents(0), net: asCents(0) }));
 
   for (const tx of transactions) {
-    const bucketIndex = findBucketIndex({ transactionTime: new Date(tx.time), buckets });
+    const bucketIndex = findBucketIndex({ transactionTime: new Date(tx.time), buckets, timezone });
     if (bucketIndex === -1) continue;
 
     const bucket = savings[bucketIndex]!;
@@ -54,7 +57,7 @@ export const accumulateSavings = ({
 
   for (const side of [TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income]) {
     for (const leg of refundLegs({ pairs: refundPairs, side })) {
-      const bucketIndex = findBucketIndex({ transactionTime: leg.time, buckets });
+      const bucketIndex = findBucketIndex({ transactionTime: leg.time, buckets, timezone });
       if (bucketIndex === -1) continue;
 
       const bucket = savings[bucketIndex]!;

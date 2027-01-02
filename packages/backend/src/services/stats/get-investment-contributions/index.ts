@@ -1,4 +1,5 @@
 import { type Cents, type InvestmentContributionsGranularity, type RecordId, asCents } from '@bt/shared/types';
+import type { IndonesiaZone } from '@common/utils/indonesia-zone';
 import PortfolioTransfers from '@models/investments/portfolio-transfers.model';
 import { withTransaction } from '@services/common/with-transaction';
 import { fetchSavingsTransactions, generatePeriodBuckets, getScopedEnabledPortfolios } from '@services/stats/utils';
@@ -15,6 +16,7 @@ interface GetInvestmentContributionsParams {
   from: string;
   to: string;
   granularity: InvestmentContributionsGranularity;
+  timezone?: IndonesiaZone;
   /**
    * Optional subset of the user's enabled portfolios to scope the contributions
    * to. The requested ids are intersected against the owned-and-enabled set in the
@@ -48,6 +50,7 @@ export const getInvestmentContributions = async ({
   to,
   granularity,
   portfolioIds,
+  timezone,
 }: GetInvestmentContributionsParams): Promise<InvestmentContributionsResultCents> => {
   const buckets = generatePeriodBuckets({ from, to, granularity });
 
@@ -81,7 +84,7 @@ export const getInvestmentContributions = async ({
           })
         : Promise.resolve([] as PortfolioTransfers[]),
       // Savings intake — real income and expense only, transfers dropped, user-wide.
-      fetchSavingsTransactions({ userId, from, to }),
+      fetchSavingsTransactions({ userId, from, to, timezone }),
     ]);
 
     return { portfolios: scopedPortfolios, transfers: transferRows, savingsIntake: savingsRows };
@@ -105,6 +108,7 @@ export const getInvestmentContributions = async ({
     transactions: savingsIntake.rows,
     refundPairs: savingsIntake.refundPairs,
     buckets,
+    timezone,
   });
 
   const legend = orderLegend({ byBucket, activePortfolioIds, nameById });

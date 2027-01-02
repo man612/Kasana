@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lajur/book.dart' show instantOf, Portfolio, Trade, TradeKind;
 import 'package:lajur/data/cash_comparison.dart';
 import 'package:lajur/data/import_history.dart';
+import 'package:lajur/data/investment_contributions.dart';
 import 'package:lajur/data/portfolio_comparison.dart';
 import 'package:lajur/data/session.dart';
 import 'package:lajur/data/server_book.dart';
@@ -171,6 +172,46 @@ void main() {
         body: {'name': 'Portofolio uji', 'displayCurrencyCode': 'IDR'},
       );
       final portfolioId = created['id'] as String;
+      for (final (kind, amount, date) in [
+        ('deposit', '1250.75', '2025-02-18'),
+        ('withdrawal', '250.25', '2025-02-19'),
+      ]) {
+        await api.request(
+          '/investments/portfolios/$portfolioId/cash-transaction',
+          body: {
+            'type': kind,
+            'amount': amount,
+            'currencyCode': 'IDR',
+            'date': date,
+          },
+        );
+      }
+      final witDay = WealthRange.parse(
+        '2025-02-18',
+        '2025-02-18',
+        cashBook.now,
+      );
+      final witNext = WealthRange.parse(
+        '2025-02-19',
+        '2025-02-19',
+        cashBook.now,
+      );
+      final deposit = (await loadContributions(cashBook, witDay)).single;
+      final withdrawal = (await loadContributions(cashBook, witNext)).single;
+      final drivers = (await WealthDrivers.load(
+        cashBook,
+        witDay,
+      )).periods.single;
+      expect((deposit.total, deposit.savings), (125075, 1882000));
+      expect((withdrawal.total, withdrawal.savings), (-25025, -500000));
+      expect(deposit.portfolios.single.name, 'Portofolio uji');
+      expect(drivers.savings, deposit.savings);
+      final isolated = await loadContributions(
+        await ServerBook.load(outsider),
+        witDay,
+      );
+      expect(isolated.single.total, 0);
+      expect(isolated.single.portfolios, isEmpty);
       final positionsPath = '/investments/portfolios/$portfolioId/positions';
       Future<void> record(String symbol, int units, int cost, int price) async {
         final version = uuid.v4();

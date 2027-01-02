@@ -1,4 +1,5 @@
 import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
+import type { IndonesiaZone } from '@common/utils/indonesia-zone';
 import { StatsTransactionsResult, statsTransactions } from '@services/stats/stats-transactions';
 import { Op } from 'sequelize';
 
@@ -17,10 +18,12 @@ export const fetchSavingsTransactions = ({
   userId,
   from,
   to,
+  timezone,
 }: {
   userId: number;
   from: string;
   to: string;
+  timezone?: IndonesiaZone;
 }): Promise<StatsTransactionsResult> =>
   statsTransactions({
     // `{ creator }`, not `{ accessibleTo }`: both consumers are personal surfaces — the
@@ -30,7 +33,7 @@ export const fetchSavingsTransactions = ({
     access: { creator: userId },
     planned: 'exclude',
     refunds: 'net',
-    window: { from, to },
+    window: { from, to, timezone },
     // A loan payment moves cash into an equal liability drop, so it is not savings intake even
     // though spending reports count its cash leg as an expense.
     where: {

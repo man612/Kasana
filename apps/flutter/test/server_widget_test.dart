@@ -350,6 +350,42 @@ class _Fixture implements HttpClientAdapter {
             'value': 800,
           },
         ];
+      case '/stats/investment-contributions':
+        expectSync(options.headers['X-Timezone'], 'WIT');
+        expectSync(options.uri.queryParameters['granularity'], 'monthly');
+        final from = DateTime.parse(
+          '${options.uri.queryParameters['from']}T00:00:00Z',
+        );
+        final to = DateTime.parse(
+          '${options.uri.queryParameters['to']}T00:00:00Z',
+        );
+        final buckets = <Json>[];
+        var start = from;
+        while (!start.isAfter(to)) {
+          final end = DateTime.utc(start.year, start.month + 1, 0);
+          final close = end.isAfter(to) ? to : end;
+          final total = switch (start.month) {
+            1 => 1250.75,
+            2 => -250.25,
+            _ => 0.0,
+          };
+          buckets.add({
+            'periodStart': dayOf(start),
+            'periodEnd': dayOf(close),
+            'total': total,
+            'savingsNet': start.month == 2 ? -410 : 3100,
+            'byPortfolio': [
+              if (total != 0) {'portfolioId': 'p1', 'amount': total},
+            ],
+          });
+          start = close.add(const Duration(days: 1));
+        }
+        result = {
+          'portfolios': [
+            {'portfolioId': 'p1', 'name': 'Portofolio uji'},
+          ],
+          'buckets': buckets,
+        };
       case '/stats/net-worth-history':
         if (wealthReport) {
           result = {
@@ -1729,6 +1765,55 @@ void main() {
         expect(attempts, 2);
         expect(find.text('Berkas CSV disimpan.'), findsOneWidget);
         expect(t.takeException(), isNull);
+      });
+      testWidgets('Kontribusi investasi tercatat di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture();
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        final shot = GlobalKey();
+        await t.pumpWidget(
+          page(
+            shot,
+            ServerPage(
+              api,
+              hidden: false,
+              clock: () => DateTime.utc(2027, 2, 3),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        await choose('Masuk');
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Kontribusi investasi');
+        expect(find.text('Rp1.000,50'), findsOneWidget);
+        await choose('Ubah rentang');
+        await t.enterText(
+          find.byKey(const ValueKey('remote-from')),
+          '2027-02-01',
+        );
+        await choose('Terapkan rentang');
+        expect(find.text('−Rp250,25'), findsNWidgets(2));
+        expect(find.text('Rp1.250,75'), findsNothing);
+        await choose('1 Feb 2027 – 3 Feb 2027');
+        expect(find.text('Portofolio uji'), findsOneWidget);
+        expect(find.text('−Rp410'), findsOneWidget);
+        expect(fixture.posts, 0);
+        await capture(t, shot, width, 'kontribusi');
       });
       testWidgets('Periksa catat otomatis untuk jadwal terbatas $width dp', (
         t,

@@ -72,10 +72,18 @@ List<Object?> _list(Object? data) =>
     data is List ? data : throw const Refusal(502);
 Json _object(Object? data) => data is Json ? data : throw const Refusal(502);
 
-Future<Json> _load(ServerBook book, String path, WealthRange range) async {
+Future<Json> _load(
+  ServerBook book,
+  String path,
+  WealthRange range, {
+  String? timezone,
+}) async {
   final api = book.session;
   if (api.owner.scope != book.scope) throw const Refusal(403);
-  final response = await api.exchange('$path?${range.query}');
+  final response = await api.exchange(
+    '$path?${range.query}',
+    timezone: timezone,
+  );
   if (api.owner.scope != book.scope) throw const Refusal(403);
   return response;
 }
@@ -262,7 +270,12 @@ class WealthDrivers {
   const WealthDrivers._(this.periods, this.names, this.warning);
 
   static Future<WealthDrivers> load(ServerBook book, WealthRange range) async {
-    final response = await _load(book, '/stats/net-worth-drivers', range);
+    final response = await _load(
+      book,
+      '/stats/net-worth-drivers',
+      range,
+      timezone: zones[book.zone],
+    );
     final names = <String, String>{};
     for (final item in _list(response['portfolios'])) {
       final row = _object(item);

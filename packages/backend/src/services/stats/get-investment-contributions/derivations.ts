@@ -1,6 +1,8 @@
 import { type Cents, asCents } from '@bt/shared/types';
+import type { IndonesiaZone } from '@common/utils/indonesia-zone';
 import type { CategoryRefundPair } from '@services/stats/category-allocation';
 import { type PeriodBucket, findBucketIndex } from '@services/stats/utils';
+import { parseISO } from 'date-fns';
 
 import { type SavingsTransactionRow, accumulateSavings } from '../get-net-worth-drivers/savings';
 
@@ -10,7 +12,7 @@ interface ContributionTransferRow {
   toPortfolioId: string | null;
   /** Net cash the transfer moved, in base-currency cents, always positive. */
   refAmountCents: Cents;
-  /** DATEONLY `yyyy-MM-dd` — bucketed via `new Date(date)` to match the bucket edges. */
+  /** DATEONLY `yyyy-MM-dd` — compared with the calendar bucket's date. */
   date: string;
 }
 
@@ -31,9 +33,8 @@ interface ContributionTransferRow {
  * its net is non-zero in at least one bucket, so a portfolio whose deposits and
  * withdrawals cancel to zero everywhere is left out of the legend entirely.
  *
- * `new Date(transfer.date)` on a DATEONLY string parses to that day's UTC
- * midnight, the same basis `generatePeriodBuckets` builds its edges on, so a
- * transfer lands in the bucket the requested range clamps its day to.
+ * `parseISO` treats the DATEONLY value as a local calendar date, matching the
+ * bucket's date without applying an offset to the recorded portfolio day.
  */
 export const accumulateContributions = ({
   transfers,
@@ -67,7 +68,7 @@ export const accumulateContributions = ({
 
     if (delta === 0) continue;
 
-    const bucketIndex = findBucketIndex({ transactionTime: new Date(transfer.date), buckets });
+    const bucketIndex = findBucketIndex({ transactionTime: parseISO(transfer.date), buckets });
     if (bucketIndex === -1) continue;
 
     const bucketMap = byBucket[bucketIndex]!;
@@ -96,11 +97,13 @@ export const accumulateSavingsNet = ({
   transactions,
   refundPairs,
   buckets,
+  timezone,
 }: {
   transactions: SavingsTransactionRow[];
   refundPairs: CategoryRefundPair[];
   buckets: PeriodBucket[];
-}): Cents[] => accumulateSavings({ transactions, refundPairs, buckets }).map((bucket) => bucket.net);
+  timezone?: IndonesiaZone;
+}): Cents[] => accumulateSavings({ transactions, refundPairs, buckets, timezone }).map((bucket) => bucket.net);
 
 /**
  * Legend for the stacked chart: one entry per active portfolio, ordered by the

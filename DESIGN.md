@@ -1,5 +1,9 @@
 # LAJUR. · Keputusan desain Yasman
 
+## Draf Flutter · kontribusi investasi tercatat
+
+Setoran bersih menjadi angka utama. Daftar periode mengikuti urutan terbaru, lalu rincian menampilkan sisa pemasukan dan nominal setiap portofolio rata kanan. Lihat bukti sintetis [320 dp](docs/review-flutter-indonesia/kontribusi-investasi/320-kontribusi.png) dan [393 dp](docs/review-flutter-indonesia/kontribusi-investasi/393-kontribusi.png).
+
 ## Draf Flutter · ekspor rekonsiliasi kekayaan
 
 Tinjauan menempatkan cakupan, rentang, zona dan jumlah periode di atas pilihan simpan berkas dan salin. Tombol simpan menjadi tindakan utama di Android. Lihat [320 dp](docs/review-flutter-indonesia/ekspor-kekayaan/320-ekspor-kekayaan.png) dan [393 dp](docs/review-flutter-indonesia/ekspor-kekayaan/393-ekspor-kekayaan.png).
