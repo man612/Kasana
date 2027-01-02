@@ -2,9 +2,11 @@
 
 ## Flutter · perbandingan arus kas server
 
-Lanjutan dari [06e39b176](https://github.com/man612/Kasana/commit/06e39b176c119e48f82f5056aad425dc2259e230). **Rencana, aset dan pengaturan → Perbandingan arus kas** memuat periode terpilih dan periode sebelumnya dengan jumlah hari yang sama. Angka, kategori dan CSV bersumber dari satu laporan arus kas server, untuk rekening IDR aktif milik pengguna pada zona buku. Transfer dan rencana dikecualikan. Pengembalian dana menyesuaikan pengeluaran periode transaksi asal sesuai mesin laporan server.
+Lanjutan dari [06e39b176](https://github.com/man612/Kasana/commit/06e39b176c119e48f82f5056aad425dc2259e230). **Rencana, aset dan pengaturan → Perbandingan arus kas** memuat periode terpilih dan periode sebelumnya dengan jumlah hari yang sama. Angka, kategori dan CSV bersumber dari satu laporan arus kas server, untuk rekening IDR aktif milik pengguna pada zona buku. Transfer dan rencana dikecualikan. Pengembalian pengeluaran mengurangi pengeluaran pada periode transaksi asal sesuai mesin laporan server.
 
 Uji API sintetis mencocokkan batas tengah malam WIT, pengembalian lintas tanggal, transfer dan pemisahan sesi. Uji widget mencakup rentang kustom dan ekspor CSV pada [320 dp](review-flutter-indonesia/arus-kas-server/320-arus-kas.png) dan [393 dp](review-flutter-indonesia/arus-kas-server/393-arus-kas.png). Pemeriksaan ADB Windows kembali menghasilkan daftar perangkat kosong.
+
+Bukti kode aplikasi [97290a787](https://github.com/man612/Kasana/commit/97290a7876f9ce5c7576e686aa3681eff0ae3ddb). Analisis, 132 tes Flutter lokal dan tiga skenario API sintetis lulus. [CI](https://github.com/man612/Kasana/actions/runs/53272061747) meluluskan build web, kompilasi APK ARM64 dan verifikasi tanda tangan debug. Arsip dan [APK uji](https://github.com/man612/Kasana/actions/runs/53272061747/artifacts/18454349896) cocok dengan checksum. Pustaka SQLCipher ARM64 ada di dalam APK. SHA-256 APK `d72a04069b6332116acf193184510ce5fe58583eefdbd5da32d5b5dc6373f6f7`. Daftar ADB Windows masih kosong sesudah CI.
 
 ## Flutter · checkpoint CI dan APK terverifikasi
 
