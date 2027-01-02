@@ -30,6 +30,7 @@ class _Fixture implements HttpClientAdapter {
   int? ventureValuation;
   int? ventureFee;
   bool csvImport = false;
+  bool duplicatePair = false;
   List<Json>? imported;
   final caps = [450000, 150000, 225000];
   int writes = 0;
@@ -603,6 +604,25 @@ class _Fixture implements HttpClientAdapter {
           'periods': [paid],
         };
       case '/transactions':
+        if (duplicatePair) {
+          final query = options.uri.queryParameters;
+          if (query['amountGte'] != null) {
+            expectSync(query['amountGte'], '1200');
+            expectSync(query['from'], '2027-01-01T15:00:00.000Z');
+            expectSync(query['to'], '2027-01-02T14:59:59.999Z');
+          }
+          result = [
+            {...row, 'note': 'Nasi asli', 'time': '2027-01-01T15:01:00Z'},
+            if (posts == 0)
+              {
+                ...row,
+                'id': 'nasi-ganda',
+                'note': 'Nasi tercatat dua kali',
+                'time': '2027-01-02T10:00:00Z',
+              },
+          ];
+          break;
+        }
         if (options.uri.queryParameters['amountGte'] == '1250') {
           result = [
             {
@@ -762,6 +782,24 @@ class _Fixture implements HttpClientAdapter {
         };
       case '/transactions/reviewed':
         final body = options.data as Json;
+        if (body['operation'] == 'trashDuplicate') {
+          expectSync(body['accounts'], [
+            {'id': 'a1', 'balance': 50000},
+          ]);
+          expectSync(body['payload'], {'keep': 'from-server', 'zone': 'WIT'});
+          expectSync(body['rows'], [
+            {'id': 'from-server', 'version': 'v1'},
+            {'id': 'nasi-ganda', 'version': 'v1'},
+          ]);
+          posts++;
+          balance = 51200;
+          result = {
+            'command': body['command'],
+            'operation': 'trashDuplicate',
+            'ids': ['from-server', 'nasi-ganda'],
+          };
+          break;
+        }
         if (body['operation'] == 'trash' &&
             body['rows'].first['id'] == 'impor-a') {
           expectSync(body['accounts'], [
@@ -1402,6 +1440,50 @@ void main() {
       expect(t.takeException(), isNull);
     });
     for (final width in [320, 393]) {
+      testWidgets('Bandingkan dua catatan server di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()..duplicatePair = true;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        final shot = GlobalKey();
+        await t.pumpWidget(page(shot, ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> compare() async {
+          await choose('Nasi asli');
+          await choose('Bandingkan catatan serupa');
+          await choose('Nasi tercatat dua kali');
+          expect(find.text('00:01 WIT'), findsOneWidget);
+          expect(find.text('19:00 WIT'), findsOneWidget);
+          await choose('Pertahankan pilihan awal');
+        }
+
+        await choose('Masuk');
+        await compare();
+        expect(find.text('Rp51.200'), findsOneWidget);
+        expect(fixture.posts, 0);
+        await capture(t, shot, width, 'bandingkan-duplikat');
+        await choose('Kembali');
+        expect(fixture.posts, 0);
+        await compare();
+        await choose('Simpan');
+        expect(fixture.posts, 1);
+        expect(find.text('Nasi tercatat dua kali'), findsNothing);
+        expect(find.text('Nasi asli'), findsOneWidget);
+      });
       testWidgets('Riwayat impor dan rincian di $width dp', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);

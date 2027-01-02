@@ -1,3 +1,4 @@
+import '../book.dart' show localTime, zones;
 import 'reviewed.dart';
 import 'server_book.dart';
 import 'session.dart';
@@ -92,5 +93,56 @@ enum ReviewList {
           : '$path?transactionId=${Uri.encodeQueryComponent(transaction)}',
     );
     return rowsOf(this == imports ? (result as Json)['items'] : result);
+  }
+}
+
+extension DuplicateReview on ServerBook {
+  bool canCompareDuplicate(Json row) {
+    final amount = row['amount'];
+    return row['reviewVersion'] is String &&
+        row['currencyCode'] == 'IDR' &&
+        row['transferNature'] == 'not_transfer' &&
+        row['isPlanned'] == false &&
+        row['isPending'] != true &&
+        row['refundLinked'] != true &&
+        row['installmentPart'] != true &&
+        row['isBalanceAdjustment'] != true &&
+        row['paymentParentId'] == null &&
+        (row['paymentParts'] as List?)?.isNotEmpty != true &&
+        amount is num &&
+        amount > 0 &&
+        amount <= 999999999999 &&
+        amount % 1 == 0 &&
+        usable.any((account) => account['id'] == row['accountId']);
+  }
+
+  DateTime duplicateDay(Json row) {
+    final time = localTime(DateTime.parse(row['time']), zone);
+    return DateTime.utc(time.year, time.month, time.day);
+  }
+
+  bool matchesDuplicate(Json base, Json other) =>
+      canCompareDuplicate(other) &&
+      base['id'] != other['id'] &&
+      base['accountId'] == other['accountId'] &&
+      base['transactionType'] == other['transactionType'] &&
+      base['amount'] == other['amount'] &&
+      dayOf(duplicateDay(base)) == dayOf(duplicateDay(other));
+
+  Json removeDuplicate(Json keep, Json remove) {
+    if (!canCompareDuplicate(keep) || !matchesDuplicate(keep, remove)) {
+      throw const Refusal(409);
+    }
+    final command = draft(
+      'trashDuplicate',
+      keep['accountId'],
+      row: keep,
+      payload: {'keep': keep['id'], 'zone': zones[zone]},
+    );
+    (command['body']['rows'] as List).add({
+      'id': remove['id'],
+      'version': remove['reviewVersion'],
+    });
+    return command;
   }
 }

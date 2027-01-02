@@ -6,6 +6,12 @@ Kesampingkan pengujian HP pada tahap ini. Lanjutkan pemeriksaan host, API sintet
 
 **Cakupan tetap produk.** LAJUR khusus Indonesia, IDR sebagai satu-satunya mata uang pengguna, dan zona buku WIB/WITA/WIT. Integrasi bank luar negeri dan pilihan mata uang lain di luar cakupan. Tunda seluruh fitur dan otomasi berbasis AI sampai Yasman meminta kembali. Otomasi berbasis aturan tetap bisa dilanjutkan. Keputusan ini juga tercatat di [AGENTS](../AGENTS.md), [produk](../PRODUCT.md) dan [matriks paritas](FLUTTER-PARITAS.md). Gunakan bagian ini sebagai mandat terbaru.
 
+## Flutter · rekonsiliasi catatan mirip di jurnal IDR
+
+Lanjutan dari [f319ea0e3](https://github.com/man612/Kasana/commit/f319ea0e35aedf3b4c2b09174d0b5e79c7af1a8a). Dari detail mutasi server, buka **Bandingkan catatan serupa**. Pencarian dibatasi ke rekening, arah, nominal dan hari buku yang sama. Pilih catatan yang dipertahankan, tinjau saldo akhir, lalu pindahkan catatan lainnya ke Sampah. Server memeriksa versi kedua mutasi dan saldo yang disetujui.
+
+Empat skenario API sintetis dan 47 uji Flutter lulus. Uji WIT memisahkan mutasi sebelum tengah malam dan arah pemasukan yang sama nominal. Sesi kedua mengubah catatan yang dipertahankan saat saldo Rp44.000, sehingga versi lama ditolak. Konfirmasi baru menghasilkan Rp47.000 dan pengulangan UUID mengembalikan bukti awal. [Tinjauan 320 dp](review-flutter-indonesia/rekonsiliasi-jurnal/320-bandingkan-duplikat.png) dan [393 dp](review-flutter-indonesia/rekonsiliasi-jurnal/393-bandingkan-duplikat.png).
+
 ## Flutter · penyuntingan jadwal manual
 
 Lanjutan dari [ed3554fc0](https://github.com/man612/Kasana/commit/ed3554fc03ecd23235e818f455ad5693e83600c5). **Tagihan → Ubah jadwal** meninjau nama, nominal IDR, frekuensi dan jatuh tempo pada jadwal manual yang aktif. Perubahan mempertahankan identitas periode terbuka, riwayat periode selesai dan batas jumlah pembayaran. Jatuh tempo baru harus berada sesudah periode yang sudah selesai. Tagihan otomatis dapat disunting setelah pencatatan otomatis dimatikan.
@@ -16,7 +22,7 @@ Lima skenario API dan 45 uji Flutter lulus. Dua sesi memeriksa versi lama, pengu
 
 Lanjutan dari [eef16a26d](https://github.com/man612/Kasana/commit/eef16a26d0129675b7b7546c90dd7a78f9079dca). Riwayat impor Flutter menawarkan pemindahan kelompok utuh dari satu rekening IDR aktif ke Sampah. Tinjau jumlah mutasi dan perubahan saldo sebelum menyimpan. Kelompok parsial dan peristiwa yang terkait transfer, refund atau pembayaran tidak menawarkan tindakan kelompok. Mutasi dapat dipulihkan melalui Sampah.
 
-Tiga skenario API sintetis dan 43 uji Flutter lulus. API menolak perubahan versi oleh sesi kedua meski saldo sama. Pengulangan UUID mengembalikan bukti awal. Saldo berkurang Rp17 saat 17 mutasi masuk dipindahkan dan bertambah Rp1 saat satu mutasi dipulihkan. [Tinjauan 320 dp](review-flutter-indonesia/riwayat-impor/320-periksa-impor.png) dan [393 dp](review-flutter-indonesia/riwayat-impor/393-periksa-impor.png) memeriksa batal, saldo setelahnya dan konfirmasi.
+Tiga skenario API sintetis, 43 uji Flutter dan [CI Android](https://github.com/man612/Kasana/actions/runs/53295950391) lulus. API menolak perubahan versi oleh sesi kedua meski saldo sama. Pengulangan UUID mengembalikan bukti awal. Saldo berkurang Rp17 saat 17 mutasi masuk dipindahkan dan bertambah Rp1 saat satu mutasi dipulihkan. [Tinjauan 320 dp](review-flutter-indonesia/riwayat-impor/320-periksa-impor.png) dan [393 dp](review-flutter-indonesia/riwayat-impor/393-periksa-impor.png) memeriksa batal, saldo setelahnya dan konfirmasi.
 
 ## Flutter · kontribusi investasi tercatat
 

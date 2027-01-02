@@ -386,6 +386,12 @@ class ReviewedQueue {
             ids.toSet().length != ids.length ||
             (expected == 'import' && ids.length != (payload as List).length) ||
             (expected == 'post' && ids.length != 1) ||
+            (expected == 'trashDuplicate' &&
+                (ids.length != 2 ||
+                    ids.first != payload['keep'] ||
+                    !(body['rows'] as List).every(
+                      (r) => ids.contains(r['id']),
+                    ))) ||
             (schedule && (ids.length != 1 || ids.single != source)) ||
             (venture &&
                 (ids.length != 2 ||

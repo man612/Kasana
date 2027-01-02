@@ -508,6 +508,7 @@ extension _Transactions on _ServerPageState {
         if (copy == null && bridge?.eligible(row) == true)
           held == null ? 'Salin ke buku lokal' : 'Bandingkan di perangkat',
         'Koreksi',
+        if (book.canCompareDuplicate(row)) 'Bandingkan catatan serupa',
         'Atur tag',
         if (row['transactionType'] == 'expense') 'Refund',
         row['excludeFromStats'] == true
@@ -550,6 +551,9 @@ extension _Transactions on _ServerPageState {
       return compareHeld(held);
     }
     if (result == 'Salin ke buku lokal') return receiveRemote(row);
+    if (result == 'Bandingkan catatan serupa') {
+      return compareServerDuplicate(row);
+    }
     if (result == 'Atur tag') {
       try {
         final tags = rowsOf(await api.request('/tags'));

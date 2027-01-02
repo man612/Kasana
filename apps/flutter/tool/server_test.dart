@@ -12,6 +12,7 @@ import 'package:lajur/data/session.dart';
 import 'package:lajur/data/server_book.dart';
 import 'package:lajur/data/statement.dart';
 import 'package:lajur/data/overview.dart';
+import 'package:lajur/data/organizer.dart';
 import 'package:lajur/data/reviewed.dart';
 import 'package:lajur/data/wealth.dart';
 import 'package:uuid/uuid.dart';
@@ -41,6 +42,107 @@ class Loopback implements HttpClientAdapter {
 }
 
 void main() {
+  test(
+    'Dua catatan mirip dipilih eksplisit dengan versi kedua mutasi',
+    () async {
+      const uuid = Uuid();
+      ServerSession open() {
+        final session = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: Loopback(),
+        );
+        addTearDown(session.close);
+        return session;
+      }
+
+      final api = open(), peer = open();
+      final email = '${uuid.v4()}@example.test', password = uuid.v4();
+      await api.login(email, password, name: 'Jurnal uji WIT');
+      await peer.login(email, password);
+      final source =
+          (await api.exchange(
+                '/accounts',
+                body: {
+                  'name': 'Tunai',
+                  'initialBalance': 50000,
+                  'currencyCode': 'IDR',
+                  'accountCategory': 'cash',
+                },
+              ))['id']
+              as String;
+      Future<ServerBook> load() => ServerBook.load(api);
+      await (await load()).changeZone(2);
+      for (final (note, utc, delta) in [
+        ('Hari sebelumnya', '2025-02-01T14:59:59.999Z', -3000),
+        ('Belanja asli', '2025-02-01T15:00:00.000Z', -3000),
+        ('Catatan ganda', '2025-02-02T12:00:00.000Z', -3000),
+        ('Pengembalian terpisah', '2025-02-02T13:00:00.000Z', 3000),
+      ]) {
+        final book = await load();
+        final draft = book.entry(
+          source: source,
+          delta: delta,
+          category: book.categories.first['id'],
+          note: note,
+        );
+        draft['body']['payload']['time'] = utc;
+        await book.submit(draft);
+      }
+      var book = await load();
+      final base = (await book.journal(search: 'Catatan ganda')).single;
+      final page = await book.journal(
+        bank: source,
+        day: book.duplicateDay(base),
+        search: '3000',
+      );
+      expect(
+        page.map((row) => row['note']),
+        isNot(contains('Hari sebelumnya')),
+      );
+      final keep = page.where((row) => book.matchesDuplicate(base, row)).single;
+      expect(keep['note'], 'Belanja asli');
+      final stale = book.removeDuplicate(keep, base);
+      final peerBook = await ServerBook.load(peer);
+      await peerBook.submit(
+        peerBook.draft(
+          'edit',
+          source,
+          row: keep,
+          payload: {'note': 'Bukti terverifikasi'},
+        ),
+      );
+      await expectLater(
+        api.exchange(
+          '/transactions/reviewed',
+          body: stale['body'],
+          key: stale['key'],
+        ),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 409)),
+      );
+      book = await load();
+      expect(book.total, 44000);
+      final fresh = (await book.journal(search: 'Bukti terverifikasi')).single;
+      final reviewed = book.removeDuplicate(fresh, base);
+      expect(await book.submit(reviewed), ['trashDuplicate']);
+      final proof = await peer.exchange(
+        '/transactions/reviewed',
+        body: reviewed['body'],
+        key: reviewed['key'],
+      );
+      expect(proof['ids'], [fresh['id'], base['id']]);
+      book = await load();
+      expect(book.total, 47000);
+      expect(
+        (await book.journal(search: 'Bukti terverifikasi')).single['id'],
+        fresh['id'],
+      );
+      expect(await book.journal(search: 'Catatan ganda'), isEmpty);
+      await api.logout();
+      await peer.logout();
+    },
+  );
+
   test(
     'Pendorong kekayaan mematuhi rentang, transfer, dan kepemilikan',
     () async {

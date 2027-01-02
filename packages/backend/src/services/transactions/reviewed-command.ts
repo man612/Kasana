@@ -8,6 +8,7 @@ import {
   TRANSACTION_TYPES,
 } from '@bt/shared/types';
 import { Money } from '@common/types/money';
+import { calendarDay, type IndonesiaZone } from '@common/utils/indonesia-zone';
 import { ConflictError, NotFoundError } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import Categories from '@models/categories.model';
@@ -26,6 +27,7 @@ import { findSubscriptionOrThrow } from '@services/subscriptions/helpers';
 import { applyPeriod, type PeriodCommand } from '@services/subscriptions/reviewed-period';
 import { applySchedule, isScheduleChange, type ScheduleCommand } from '@services/subscriptions/reviewed-schedule';
 import { addTransactionsToTag, removeTransactionsFromTag } from '@services/tags/transaction-tags';
+import { getOrCreateUserSettings } from '@services/user-settings/get-or-create-user-settings';
 import {
   applyVentureReview,
   isVentureCommand,
@@ -86,6 +88,7 @@ export type BookCommand = Reviewed &
         payload: { amount: number; note: string; exclude: boolean };
       }
     | { operation: 'confirm'; payload: { amount: number; note: string } }
+    | { operation: 'trashDuplicate'; payload: { keep: string; zone: IndonesiaZone } }
     | {
         operation: 'import';
         payload: {
@@ -371,6 +374,28 @@ export const runBookCommand = withTransaction(async (actor: number, input: BookC
   } else if (input.operation === 'createBill' || schedule) {
     if (keys.length) throw conflict();
     result = await applySchedule(actor, input, accounts);
+  } else if (input.operation === 'trashDuplicate') {
+    const keepId = input.payload.keep;
+    const keep = checked.find((row) => row.id === keepId);
+    const remove = checked.find((row) => row.id !== keepId);
+    const [settings] = await getOrCreateUserSettings({ userId: actor });
+    const zone = settings.settings.timezone ?? 'WIB';
+    if (
+      ids.length !== 1 ||
+      keys.length !== 2 ||
+      !accountId ||
+      !keep ||
+      !remove ||
+      checked.some((row) => row.transferNature !== TRANSACTION_TRANSFER_NATURE.not_transfer || row.refundLinked) ||
+      keep.transactionType !== remove.transactionType ||
+      !keep.amount.equals(remove.amount) ||
+      zone !== input.payload.zone ||
+      calendarDay(zone, keep.time) !== calendarDay(zone, remove.time)
+    )
+      throw conflict();
+    await deleteTransaction({ id: remove.id, userId: actor });
+    shift(accountId, -signed(remove));
+    result = [keep.id, remove.id];
   } else if (venture) {
     if (keys.length !== accounts.length) throw conflict();
     result = await applyVentureReview(actor, input, accounts[0], first);

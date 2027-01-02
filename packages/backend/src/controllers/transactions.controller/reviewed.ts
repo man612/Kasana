@@ -325,6 +325,13 @@ const commandSchema = z.discriminatedUnion('operation', [
     ...review,
     operation: z.enum(['trash', 'restore', 'purge']),
   }),
+  z.strictObject({
+    ...review,
+    operation: z.literal('trashDuplicate'),
+    accounts: review.accounts.length(1),
+    rows: review.rows.length(2),
+    payload: z.strictObject({ keep: uuid, zone: z.enum(['WIB', 'WITA', 'WIT']) }),
+  }),
 ]);
 
 export const reviewed = createController(z.object({ body: commandSchema }), async ({ user, body }) => ({

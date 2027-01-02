@@ -49,6 +49,7 @@ part 'server_cash_comparison.dart';
 part 'server_portfolio_comparison.dart';
 part 'server_import_history.dart';
 part 'server_contributions.dart';
+part 'server_duplicate_review.dart';
 
 const serverOrigin = String.fromEnvironment('LAJUR_API_ORIGIN');
 
