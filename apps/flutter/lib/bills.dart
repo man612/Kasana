@@ -597,20 +597,73 @@ extension _Bills on _ServerPageState {
     });
   }
 
+  Future<void> extendBill(Json row) async {
+    final generation = _generation;
+    final current = book;
+    final used = row['consumedPeriodsCount'] as int;
+    final due = row['extensionDueDate'] as String;
+    final fields = await _form(context, 'Tambah periode cicilan', {
+      'additional': _Field(
+        'Periode tambahan',
+        initial: '1',
+        numeric: true,
+        validate: (value) {
+          final count = int.tryParse(value);
+          if (count == null ||
+              count < 1 ||
+              count > billOccurrenceLimit - used) {
+            return 'Isi 1 sampai ${billOccurrenceLimit - used} periode.';
+          }
+          return null;
+        },
+      ),
+    }, submit: 'Periksa perpanjangan');
+    if (fields == null || !mounted || !active(generation)) return;
+    final additional = int.parse(fields['additional']!);
+    final command = current.extendBill(row, used + additional);
+    if (!await _review(context, 'Periksa perpanjangan cicilan', [
+          info('Cicilan', row['name']),
+          info('Rekening', sources[row['accountId']]!),
+          info('Sudah terpakai', '$used periode'),
+          info('Jumlah periode baru', '${used + additional} periode'),
+          info('Sisa periode', '$additional periode'),
+          info(
+            'Jatuh tempo berikutnya',
+            '${_billDate(due)} ${zones[current.zone]}',
+          ),
+          txt('Jadwal aktif kembali. Saldo tetap.', 13, muted),
+        ], action: 'Perpanjang') ||
+        !mounted ||
+        !active(generation)) {
+      return;
+    }
+    await run(() async {
+      await current.submit(command);
+      notice = 'Cicilan diperpanjang. Saldo tetap.';
+    });
+  }
+
   Future<void> periods(Json row) async {
     final generation = _generation;
     int start = 0;
     while (mounted && !hidden) {
       final page = await billHistory(api, row['id'], start);
       if (!mounted || !active(generation)) return;
-      final correction = start == 0 && billCheck == null && pending.isEmpty
+      final canChange = start == 0 && billCheck == null && pending.isEmpty;
+      final correction = canChange
           ? book.reopenablePeriod(row, page.periods)
           : null;
+      final canExtend = canChange && book.canExtendBill(row);
       final next = await sheet<int>(
         context,
         'Riwayat periode',
         (c) => [
           txt(row['name'], 16, white, 650),
+          if (canExtend)
+            TextButton(
+              onPressed: () => Navigator.pop(c, -2),
+              child: const Text('Tambah periode'),
+            ),
           if (page.periods.isEmpty) txt('Tidak ada periode di halaman ini.'),
           BookDay(
             zone: book.zone,
@@ -682,6 +735,7 @@ extension _Bills on _ServerPageState {
       if (next == -1 && correction != null) {
         return reviewPeriod(row, settled: correction);
       }
+      if (next == -2 && canExtend) return extendBill(row);
       start = next;
     }
   }

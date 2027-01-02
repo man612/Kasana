@@ -259,6 +259,29 @@ extension ScheduleBook on ServerBook {
       const {'upcoming', 'overdue'}.contains(row['currentPeriod']['status']) &&
       billFrequencies.containsKey(row['frequency']);
 
+  bool canExtendBill(Json row) =>
+      row['type'] == 'installment' &&
+      row['isActive'] == false &&
+      row['completedAt'] is String &&
+      row['currentPeriod'] == null &&
+      row['extensionDueDate'] is String &&
+      row['maxOccurrences'] is int &&
+      row['maxOccurrences'] < billOccurrenceLimit &&
+      row['consumedPeriodsCount'] == row['maxOccurrences'] &&
+      _manualTerms(row);
+
+  Json extendBill(Json row, int total) {
+    if (!canExtendBill(row)) throw const Refusal(409);
+    final used = row['consumedPeriodsCount'] as int;
+    if (total <= used || total > billOccurrenceLimit) throw const Refusal(422);
+    return _changeBill(row, 'extendBill', {
+      'total': total,
+      'used': used,
+      'nextDue': _date(row['extensionDueDate']),
+      'zone': zones[zone],
+    });
+  }
+
   Json editBill(
     Json row, {
     required String name,

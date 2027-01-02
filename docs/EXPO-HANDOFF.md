@@ -2,6 +2,12 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · perpanjang cicilan yang sudah selesai
+
+Di **Tagihan → Riwayat periode → Tambah periode**, tentukan periode tambahan dan tinjau total baru, sisa, rekening dan tanggal jatuh tempo berikutnya. Server melanjutkan frekuensi serta patokan tanggal yang sudah tersimpan. Setelah persetujuan, satu periode baru dibuka. Riwayat pembayaran dan jurnal tetap utuh.
+
+Uji API sintetis memeriksa tanggal tinjauan yang tidak cocok, penulisan dari dua sesi, pengulangan UUID, dua periode historis dan saldo tetap Rp48.000. Uji widget 320 dan 393 dp mencakup batal dan konfirmasi. Analisis Flutter, typecheck dan lint backend lulus. Berikutnya, lanjutkan rekonsiliasi saldo rekening antar buku dan sisa fungsi di matriks.
+
 ## Flutter · ubah jumlah periode cicilan aktif
 
 Di **Tagihan → Ubah jadwal**, cicilan manual aktif dapat mengubah jumlah periode total. Tinjauan menampilkan jumlah yang sudah terpakai dan sisa setelah perubahan. Periode yang dibayar atau dilewati sama-sama terpakai. Server memeriksa hitungan dan versi yang ditinjau serta mempertahankan periode yang masih terbuka. Jumlah baru harus menyisakan setidaknya satu periode. Perpanjangan cicilan yang sudah selesai menjadi tahap berikutnya.

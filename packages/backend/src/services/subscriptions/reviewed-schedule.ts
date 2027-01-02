@@ -15,6 +15,7 @@ import type Subscriptions from '@models/subscriptions.model';
 import { getOrCreateUserSettings } from '@services/user-settings/get-or-create-user-settings';
 
 import { createSubscription } from './create-subscription';
+import { OPEN_STATUSES, successorDueDate } from './ensure-next-period';
 import { findSubscriptionOrThrow } from './helpers';
 import { paymentVersion } from './payment-version';
 import { getSubscriptionTagIds } from './subscription-tags';
@@ -22,7 +23,7 @@ import { toggleSubscriptionActive } from './toggle-active';
 import { updateSubscription } from './update-subscription';
 
 type ScheduleReview = { bill: string; version: string; updatedAt: string; period: string | null; due: string | null };
-const scheduleOperations = ['stopBill', 'resumeBill', 'setBillAuto', 'editBill'] as const;
+const scheduleOperations = ['stopBill', 'resumeBill', 'setBillAuto', 'editBill', 'extendBill'] as const;
 export function isScheduleChange(operation: string): operation is (typeof scheduleOperations)[number] {
   return scheduleOperations.some((value) => value === operation);
 }
@@ -56,13 +57,17 @@ export type ScheduleCommand =
         zone: IndonesiaZone;
         occurrences?: { total: number; used: number };
       };
+    }
+  | {
+      operation: 'extendBill';
+      payload: ScheduleReview & { total: number; used: number; nextDue: string; zone: IndonesiaZone };
     };
 
 const changed = () => new ConflictError({ message: 'Periksa kembali jadwal tagihan.' });
 
 async function firstOpen(subscriptionId: string) {
   return SubscriptionPeriods.findOne({
-    where: { subscriptionId, status: [SUBSCRIPTION_PERIOD_STATUSES.upcoming, SUBSCRIPTION_PERIOD_STATUSES.overdue] },
+    where: { subscriptionId, status: OPEN_STATUSES },
     order: [['dueDate', 'ASC']],
     lock: true,
   });
@@ -77,9 +82,7 @@ async function matchesReview(row: Subscriptions, current: SubscriptionPeriods | 
   );
 }
 
-async function editSchedule(actor: number, review: Extract<ScheduleCommand, { operation: 'editBill' }>['payload']) {
-  const row = await findSubscriptionOrThrow({ id: review.bill, userId: actor, lock: true });
-  const current = await firstOpen(row.id);
+async function manualTerms(actor: number, row: Subscriptions, zone: IndonesiaZone) {
   const source =
     row.accountId &&
     (await Accounts.findOne({
@@ -92,25 +95,36 @@ async function editSchedule(actor: number, review: Extract<ScheduleCommand, { op
       },
     }));
   const [settings] = await getOrCreateUserSettings({ userId: actor });
-  const zone = settings.settings.timezone ?? 'WIB';
+  return (
+    source &&
+    !isDedicatedFlowAccountCategory(source.accountCategory) &&
+    source.accountCategory !== ACCOUNT_CATEGORIES.investment &&
+    !row.autoRecord &&
+    !row.notifyEmail &&
+    !row.endDate &&
+    !row.matchingRules?.rules?.length &&
+    row.transactionType === TRANSACTION_TYPES.expense &&
+    row.expectedCurrencyCode === 'IDR' &&
+    row.expectedAmount &&
+    Number.isSafeInteger(row.expectedAmount.toNumber()) &&
+    row.expectedAmount.toNumber() > 0 &&
+    (settings.settings.timezone ?? 'WIB') === zone
+  );
+}
+
+const consumedStatuses = [SUBSCRIPTION_PERIOD_STATUSES.paid, SUBSCRIPTION_PERIOD_STATUSES.skipped];
+
+async function editSchedule(actor: number, review: Extract<ScheduleCommand, { operation: 'editBill' }>['payload']) {
+  const row = await findSubscriptionOrThrow({ id: review.bill, userId: actor, lock: true });
+  const current = await firstOpen(row.id);
+  const zone = review.zone;
   if (
-    !source ||
-    isDedicatedFlowAccountCategory(source.accountCategory) ||
-    source.accountCategory === ACCOUNT_CATEGORIES.investment ||
     !current ||
     !row.isActive ||
     row.completedAt ||
-    row.autoRecord ||
-    row.notifyEmail ||
-    row.endDate ||
-    row.matchingRules?.rules?.length ||
-    row.transactionType !== TRANSACTION_TYPES.expense ||
-    row.expectedCurrencyCode !== 'IDR' ||
     !row.expectedAmount ||
-    !Number.isSafeInteger(row.expectedAmount.toNumber()) ||
-    row.expectedAmount.toNumber() <= 0 ||
-    zone !== review.zone ||
     (row.type !== SUBSCRIPTION_TYPES.subscription && row.type !== SUBSCRIPTION_TYPES.installment) ||
+    !(await manualTerms(actor, row, zone)) ||
     !(await matchesReview(row, current, review))
   )
     throw changed();
@@ -122,7 +136,7 @@ async function editSchedule(actor: number, review: Extract<ScheduleCommand, { op
     const used = await SubscriptionPeriods.count({
       where: {
         subscriptionId: row.id,
-        status: [SUBSCRIPTION_PERIOD_STATUSES.paid, SUBSCRIPTION_PERIOD_STATUSES.skipped],
+        status: consumedStatuses,
       },
     });
     if (occurrences.used !== used || occurrences.total <= used) throw changed();
@@ -131,7 +145,7 @@ async function editSchedule(actor: number, review: Extract<ScheduleCommand, { op
     const consumed = await SubscriptionPeriods.findOne({
       where: {
         subscriptionId: row.id,
-        status: [SUBSCRIPTION_PERIOD_STATUSES.paid, SUBSCRIPTION_PERIOD_STATUSES.skipped],
+        status: consumedStatuses,
       },
       order: [['dueDate', 'DESC']],
     });
@@ -166,6 +180,37 @@ async function editSchedule(actor: number, review: Extract<ScheduleCommand, { op
     updated.expectedAmount !== review.amount ||
     updated.frequency !== review.frequency ||
     (updated.maxOccurrences ?? null) !== (occurrences?.total ?? row.maxOccurrences ?? null)
+  )
+    throw changed();
+  return [row.id];
+}
+
+async function extendSchedule(actor: number, review: Extract<ScheduleCommand, { operation: 'extendBill' }>['payload']) {
+  const row = await findSubscriptionOrThrow({ id: review.bill, userId: actor, lock: true });
+  if (
+    row.type !== SUBSCRIPTION_TYPES.installment ||
+    row.isActive ||
+    !row.completedAt ||
+    row.maxOccurrences !== review.used ||
+    review.total <= review.used ||
+    (await firstOpen(row.id)) ||
+    !(await manualTerms(actor, row, review.zone)) ||
+    !(await matchesReview(row, null, review))
+  )
+    throw changed();
+
+  const where = { subscriptionId: row.id, status: consumedStatuses };
+  const used = await SubscriptionPeriods.count({ where });
+  const last = await SubscriptionPeriods.findOne({ where, order: [['dueDate', 'DESC']], lock: true });
+  if (used !== review.used || !last || successorDueDate(row, last.dueDate) !== review.nextDue) throw changed();
+
+  const updated = await updateSubscription({ id: row.id, userId: actor, maxOccurrences: review.total });
+  const next = await firstOpen(row.id);
+  if (
+    !updated.isActive ||
+    updated.completedAt ||
+    updated.maxOccurrences !== review.total ||
+    next?.dueDate !== review.nextDue
   )
     throw changed();
   return [row.id];
@@ -223,6 +268,10 @@ export async function applySchedule(actor: number, command: ScheduleCommand, acc
   if (command.operation === 'editBill') {
     if (accounts.length) throw changed();
     return editSchedule(actor, command.payload);
+  }
+  if (command.operation === 'extendBill') {
+    if (accounts.length) throw changed();
+    return extendSchedule(actor, command.payload);
   }
   if (command.operation === 'setBillAuto') {
     const { enabled, zone, sourceName } = command.payload;

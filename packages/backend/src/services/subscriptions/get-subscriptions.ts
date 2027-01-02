@@ -15,7 +15,7 @@ import Transactions, { type TransactionsAttributes } from '@models/transactions.
 import { applyCachedLogos, enqueueLogoResolution } from '@services/brand-logos';
 import { col, fn, literal, Op } from 'sequelize';
 
-import { OPEN_STATUSES } from './ensure-next-period';
+import { OPEN_STATUSES, successorDueDate } from './ensure-next-period';
 import { paymentVersion } from './payment-version';
 import { sortSubscriptions, type SubscriptionSortBy } from './sort-subscriptions';
 import { resolveNextExpectedDate } from './subscription-date.utils';
@@ -107,6 +107,7 @@ interface SubscriptionListItem extends SubscriptionBase {
    *  "N of M paid" installment progress without fetching the full periods array. */
   paidPeriodsCount: number;
   consumedPeriodsCount: number;
+  extensionDueDate: string | null;
   /**
    * Effective next-due date (YYYY-MM-DD): the earliest open period's `dueDate` for a
    * scheduled subscription, else derived from the latest linked active non-planned
@@ -219,13 +220,14 @@ export const getSubscriptions = async ({
       subscriptionId: { [Op.in]: subscriptionIds },
       status: { [Op.in]: [SUBSCRIPTION_PERIOD_STATUSES.paid, SUBSCRIPTION_PERIOD_STATUSES.skipped] },
     },
-    attributes: ['subscriptionId', 'status', [fn('COUNT', col('id')), 'count']],
+    attributes: ['subscriptionId', 'status', [fn('COUNT', col('id')), 'count'], [fn('MAX', col('dueDate')), 'lastDue']],
     group: ['subscriptionId', 'status'],
     raw: true,
-  })) as unknown as Array<{ subscriptionId: string; status: string; count: string | number }>;
+  })) as unknown as Array<{ subscriptionId: string; status: string; count: string | number; lastDue: string }>;
 
   const paidCountBySubscriptionId = new Map<string, number>();
   const consumedCountBySubscriptionId = new Map<string, number>();
+  const lastDueBySubscriptionId = new Map<string, string>();
   for (const row of countRows) {
     const count = Number(row.count);
     if (row.status === SUBSCRIPTION_PERIOD_STATUSES.paid) paidCountBySubscriptionId.set(row.subscriptionId, count);
@@ -233,6 +235,8 @@ export const getSubscriptions = async ({
       row.subscriptionId,
       (consumedCountBySubscriptionId.get(row.subscriptionId) ?? 0) + count,
     );
+    const prior = lastDueBySubscriptionId.get(row.subscriptionId);
+    if (!prior || prior < row.lastDue) lastDueBySubscriptionId.set(row.subscriptionId, row.lastDue);
   }
 
   // Single query for all open periods across the result set.
@@ -284,6 +288,7 @@ export const getSubscriptions = async ({
   const items: SubscriptionListItem[] = mapped.map((item) => {
     const currentPeriod = earliestBySubscriptionId.get(item.id) ?? null;
     const latestTxTime = latestTxTimeBySubscriptionId.get(item.id);
+    const lastDue = lastDueBySubscriptionId.get(item.id);
     return {
       ...item,
       tagIds: tagIdsBySubscriptionId.get(item.id) ?? [],
@@ -291,6 +296,7 @@ export const getSubscriptions = async ({
       paymentVersion: paymentVersion(item, tagIdsBySubscriptionId.get(item.id) ?? []),
       paidPeriodsCount: paidCountBySubscriptionId.get(item.id) ?? 0,
       consumedPeriodsCount: consumedCountBySubscriptionId.get(item.id) ?? 0,
+      extensionDueDate: item.completedAt && !currentPeriod && lastDue ? successorDueDate(item, lastDue) : null,
       nextDueDate: resolveNextExpectedDate({
         startDate: item.startDate,
         frequency: item.frequency,

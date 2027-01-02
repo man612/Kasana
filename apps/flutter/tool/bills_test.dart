@@ -253,6 +253,33 @@ void main() {
       expect(finishedAgain['paidPeriodsCount'], 2);
       expect(await book.journal(), journal);
       expect((await load()).total, 48000);
+
+      expect(book.canExtendBill(finishedAgain), true);
+      expect(
+        book.canExtendBill({...finishedAgain, 'completedAt': null}),
+        false,
+      );
+      final expectedDue = finishedAgain['extensionDueDate'];
+      final extend = book.extendBill(finishedAgain, 3);
+      final staleExtension = book.extendBill(finishedAgain, 4);
+      final wrongDate = book.extendBill(finishedAgain, 3);
+      wrongDate['body']['payload']['nextDue'] = advanced;
+      await expectLater(post(peer, wrongDate), status(409));
+      await book.submit(extend);
+      expect((await post(peer, extend))['ids'], [finishedAgain['id']]);
+      await expectLater(post(peer, staleExtension), status(409));
+      final extended = await bill();
+      expect(extended['isActive'], true);
+      expect(extended['completedAt'], isNull);
+      expect(extended['maxOccurrences'], 3);
+      expect(extended['paidPeriodsCount'], 2);
+      expect(extended['consumedPeriodsCount'], 2);
+      expect(extended['currentPeriod']['dueDate'], expectedDue);
+      final periods = (await billHistory(api, extended['id'], 0)).periods;
+      expect(periods.map((p) => p['status']), ['upcoming', 'paid', 'paid']);
+      expect(periods[1]['id'], settled['id']);
+      expect(await book.journal(), journal);
+      expect((await load()).total, 48000);
       await api.logout();
       await peer.logout();
     },

@@ -10,6 +10,14 @@ import { resolveOpenPeriodStatus } from './resolve-period-status';
 /** Statuses that count as a live, un-consumed period (one is allowed at a time). */
 export const OPEN_STATUSES = [SUBSCRIPTION_PERIOD_STATUSES.upcoming, SUBSCRIPTION_PERIOD_STATUSES.overdue];
 
+export function successorDueDate(subscription: Pick<Subscriptions, 'anchorDay' | 'frequency'>, currentDueDate: string) {
+  return calculateNextDueDate({
+    currentDueDate,
+    frequency: subscription.frequency,
+    anchorDay: subscription.anchorDay ?? Number(currentDueDate.slice(8, 10)),
+  });
+}
+
 /**
  * After a period is marked paid or skipped, ensures the next open period
  * exists. If an open period already exists (e.g. from a previous create cycle),
@@ -46,17 +54,7 @@ export async function ensureNextPeriodExists({ subscription }: { subscription: S
 
   if (!latestPeriod) return;
 
-  // anchorDay is derived from the initial dueDate when the subscription was
-  // created. A latestPeriod only exists when dueDate was set, so anchorDay is
-  // non-null here. Fall back to the latest period's own day-of-month if somehow
-  // null (defensive only, not a reachable state in normal flow).
-  const anchorDay = subscription.anchorDay ?? new Date(latestPeriod.dueDate + 'T00:00:00Z').getUTCDate();
-
-  const nextDueDate = calculateNextDueDate({
-    currentDueDate: latestPeriod.dueDate,
-    frequency: subscription.frequency,
-    anchorDay,
-  });
+  const nextDueDate = successorDueDate(subscription, latestPeriod.dueDate);
 
   await SubscriptionPeriods.create({
     subscriptionId: subscription.id,

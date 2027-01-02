@@ -678,6 +678,7 @@ class _Fixture implements HttpClientAdapter {
             'maxOccurrences': occurrenceCap,
             'paidPeriodsCount': 0,
             'consumedPeriodsCount': occurrenceCap == null ? 0 : 1,
+            'extensionDueDate': completedBill ? '2027-04-04' : null,
             'notifyEmail': false,
             'currentPeriod': completedBill
                 ? null
@@ -1104,6 +1105,24 @@ class _Fixture implements HttpClientAdapter {
           result = {
             'command': body['command'],
             'operation': 'editBill',
+            'ids': ['net'],
+          };
+          break;
+        }
+        if (body['operation'] == 'extendBill') {
+          expectSync(body['accounts'], []);
+          expectSync(body['rows'], []);
+          expectSync(body['payload']['bill'], 'net');
+          expectSync(body['payload']['used'], 1);
+          expectSync(body['payload']['total'], 3);
+          expectSync(body['payload']['nextDue'], '2027-04-04');
+          expectSync(body['payload']['zone'], 'WIT');
+          posts++;
+          completedBill = false;
+          occurrenceCap = 3;
+          result = {
+            'command': body['command'],
+            'operation': 'extendBill',
             'ids': ['net'],
           };
           break;
@@ -2525,6 +2544,55 @@ void main() {
         expect(fixture.posts, 0);
         await choose('Buka ulang');
         expect(fixture.posts, 1);
+        expect(fixture.balance, 50000);
+      });
+      testWidgets('Perpanjang cicilan selesai di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()
+          ..completedBill = true
+          ..occurrenceCap = 1;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> extend() async {
+          await choose('Rencana, aset dan pengaturan');
+          await choose('Tagihan');
+          await choose('Internet');
+          await choose('Tambah periode');
+          await t.enterText(
+            find.byKey(const ValueKey('remote-additional')),
+            '2',
+          );
+          await choose('Periksa perpanjangan');
+        }
+
+        await choose('Masuk');
+        await extend();
+        expect(find.text('Jumlah periode baru'), findsOneWidget);
+        expect(find.text('3 periode'), findsOneWidget);
+        expect(find.text('2 periode'), findsOneWidget);
+        expect(find.text('Jatuh tempo berikutnya'), findsOneWidget);
+        await choose('Kembali');
+        expect(fixture.posts, 0);
+        await extend();
+        await choose('Perpanjang');
+        expect(fixture.posts, 1);
+        expect(fixture.completedBill, false);
         expect(fixture.balance, 50000);
       });
       testWidgets('Koreksi periode tanpa debit kedua $width dp', (t) async {
