@@ -1,5 +1,11 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · rentang dan pendorong kekayaan
+
+Lanjutan dari [eb80604f3](https://github.com/man612/Kasana/commit/eb80604f3cc607a6a3fa0e17d27fd207f79ac9fa). [CI checkpoint lulus](https://github.com/man612/Kasana/actions/runs/53218426825). **Kekayaan bersih** kini menerima rentang laporan sampai 24 bulan kalender. **Lihat pendorong** memuat arus bersih, perubahan harga, dividen, biaya dan hasil per portofolio dari API yang sudah ada. Tanggal mengikuti periode laporan server. Nominal pecahan dipertahankan sampai dua desimal. Peringatan harga dan kurs ditampilkan secara terpisah.
+
+Uji API sintetis mencocokkan arus bersih Rp18.000, mengabaikan transfer serta transaksi sesudah tanggal akhir, dan memeriksa isolasi saat akun berganti. Uji widget 320 dan 393 dp memeriksa pergantian rentang dan sumber nominal. Analisis Flutter lulus. Pengujian ini berjalan di host, tanpa perangkat Moto G45.
+
 ## Flutter · pilihan batas yang disalin dan audit paritas
 
 Lanjutan dari [56d69ca55](https://github.com/man612/Kasana/commit/56d69ca5551be8c630a2f89d5a25b3e9c4f321f0). **Selaraskan batas** menawarkan pilihan per kategori di setiap arah. Pratinjau menampilkan hasil pada tujuan sebelum konfirmasi. Uji API memeriksa satu kategori per arah, batas usang dan kepemilikan. Uji widget 320 dan 393 dp memeriksa pilihan, ikon, nominal rata kanan dan batal. Dua pengeluaran manual yang dikonfirmasi terpisah tetap punya dua ID meskipun nominal dan waktunya sama.

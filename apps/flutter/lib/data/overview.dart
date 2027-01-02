@@ -1,8 +1,9 @@
 import 'reviewed.dart';
 import 'server_book.dart';
+import 'wealth.dart';
 
 String wealthRange(DateTime now) =>
-    '/stats/net-worth-history?from=${dayOf(DateTime.utc(now.year, now.month - 5))}&to=${dayOf(now)}&granularity=monthly';
+    '/stats/net-worth-history?${WealthRange.recent(now).query}';
 
 /// Read on demand. Never combine these figures with the device ledger.
 class ServerOverview {
@@ -68,8 +69,9 @@ class ServerOverview {
       ..sort((a, b) => (a['date'] as String).compareTo(b['date']));
     for (final point in points) {
       // The API already signs liabilities, including positive overpayments.
-      if (rupiah(point['assetsTotal']) + rupiah(point['liabilitiesTotal']) !=
-          rupiah(point['netWorth'])) {
+      if (reportCents(point['assetsTotal']) +
+              reportCents(point['liabilitiesTotal']) !=
+          reportCents(point['netWorth'])) {
         throw const Refusal(502);
       }
     }

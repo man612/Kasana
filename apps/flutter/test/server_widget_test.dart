@@ -24,6 +24,7 @@ import 'reviewed_test.dart' show Memory;
 
 class _Fixture implements HttpClientAdapter {
   bool budgeting = false;
+  bool wealthReport = false;
   final caps = [450000, 150000, 225000];
   int writes = 0;
   Json get plan => {
@@ -229,6 +230,19 @@ class _Fixture implements HttpClientAdapter {
           result = [];
         }
       case '/stats/net-worth-history':
+        if (wealthReport) {
+          result = {
+            'points': [
+              {
+                'date': options.uri.queryParameters['to'],
+                'assetsTotal': 60000.5,
+                'liabilitiesTotal': -10000.25,
+                'netWorth': 50000.25,
+              },
+            ],
+          };
+          break;
+        }
         result = {
           'points': [
             {
@@ -245,6 +259,39 @@ class _Fixture implements HttpClientAdapter {
             },
           ],
           'degraded': {'missingPrices': true},
+        };
+      case '/stats/net-worth-drivers':
+        expectSync(options.uri.queryParameters, {
+          'from': '2027-01-10',
+          'to': '2027-01-25',
+          'granularity': 'monthly',
+        });
+        result = {
+          'buckets': [
+            {
+              'periodStart': '2027-01-10',
+              'periodEnd': '2027-01-25',
+              'savings': {'income': 230.5, 'expenses': 130, 'net': 100.5},
+              'investments': {
+                'priceEffect': 40.25,
+                'dividends': 5,
+                'feesAndTaxes': 10,
+                'growth': 35.25,
+                'byPortfolio': [
+                  {'portfolioId': 'p1', 'growth': 35.25},
+                ],
+              },
+            },
+          ],
+          'portfolios': [
+            {'portfolioId': 'p1', 'name': 'Portofolio uji'},
+          ],
+          'degraded': {
+            'unpricedSecurities': [
+              {'securityId': 's1'},
+            ],
+            'fxFallbackCurrencies': ['USD'],
+          },
         };
       case '/subscriptions':
         result = [
@@ -944,6 +991,67 @@ void main() {
       expect(t.takeException(), isNull);
     });
     for (final width in [320, 393]) {
+      testWidgets('Rentang dan pendorong kekayaan di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()..wealthReport = true;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(
+          page(
+            GlobalKey(),
+            ServerPage(
+              api,
+              hidden: false,
+              clock: () => DateTime.utc(2027, 2, 3),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        await choose('Masuk');
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Kekayaan bersih');
+        expect(find.text('Rp50.000,25'), findsOneWidget);
+        expect(find.text('−Rp10.000,25'), findsOneWidget);
+        await choose('Ubah rentang');
+        await t.enterText(
+          find.byKey(const ValueKey('remote-from')),
+          '2027-01-10',
+        );
+        await t.enterText(
+          find.byKey(const ValueKey('remote-to')),
+          '2027-01-25',
+        );
+        await choose('Terapkan rentang');
+        await choose('Lihat pendorong');
+        expect(find.text('Rp100,50'), findsOneWidget);
+        expect(find.text('Rp35,25'), findsNWidgets(2));
+        expect(find.text('Portofolio uji'), findsOneWidget);
+        expect(
+          find.text('Sebagian nominal memakai perkiraan kurs.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Aset tanpa harga acuan dihitung dengan nilai perolehan.'),
+          findsOneWidget,
+        );
+        await choose('Lihat histori');
+        expect(find.text('Rp50.000,25'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
       testWidgets('Periksa catat otomatis untuk jadwal terbatas $width dp', (
         t,
       ) async {

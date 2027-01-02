@@ -18,13 +18,13 @@ class ServerBook {
   final ServerSession session;
   final List<Json> accounts, categories;
   final int zone;
-  final String _scope;
+  final String scope;
   ServerBook._(
     this.session,
     this.accounts,
     this.categories,
     this.zone,
-    this._scope,
+    this.scope,
   );
   static Future<ServerBook> load(ServerSession session) async {
     final owner = session.owner;
@@ -61,7 +61,7 @@ class ServerBook {
   }
 
   Future<void> changeZone(int next) async {
-    if (session.owner.scope != _scope) throw const Refusal(403);
+    if (session.owner.scope != scope) throw const Refusal(403);
     if (next < 0 || next >= zones.length || next == zone) {
       throw const Refusal(422);
     }
@@ -70,7 +70,7 @@ class ServerBook {
       method: 'PATCH',
       body: {'before': zones[zone], 'after': zones[next]},
     );
-    if (session.owner.scope != _scope) throw const Refusal(403);
+    if (session.owner.scope != scope) throw const Refusal(403);
     if (result is! Json || result['timezone'] != zones[next]) {
       throw const Refusal(502);
     }

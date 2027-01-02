@@ -19,6 +19,7 @@ import 'data/overview.dart';
 import 'data/reviewed.dart';
 import 'data/session.dart';
 import 'data/server_book.dart';
+import 'data/wealth.dart';
 
 part 'server_forms.dart';
 part 'resources.dart';
@@ -35,6 +36,7 @@ part 'access.dart';
 part 'recovery.dart';
 part 'organizer.dart';
 part 'overview.dart';
+part 'wealth.dart';
 
 const serverOrigin = String.fromEnvironment('LAJUR_API_ORIGIN');
 

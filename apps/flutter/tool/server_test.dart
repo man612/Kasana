@@ -7,6 +7,7 @@ import 'package:lajur/data/session.dart';
 import 'package:lajur/data/server_book.dart';
 import 'package:lajur/data/overview.dart';
 import 'package:lajur/data/reviewed.dart';
+import 'package:lajur/data/wealth.dart';
 import 'package:uuid/uuid.dart';
 
 import '../test/reviewed_test.dart' show Memory;
@@ -34,6 +35,108 @@ class Loopback implements HttpClientAdapter {
 }
 
 void main() {
+  test(
+    'Pendorong kekayaan mematuhi rentang, transfer, dan kepemilikan',
+    () async {
+      const uuid = Uuid();
+      Future<ServerSession> session() async {
+        final client = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: Loopback(),
+        );
+        addTearDown(client.close);
+        await client.login(
+          '${uuid.v4()}@example.test',
+          uuid.v4(),
+          name: 'Uji laporan IDR',
+        );
+        return client;
+      }
+
+      Future<String> account(ServerSession api, String name) async =>
+          (await api.exchange(
+                '/accounts',
+                body: {
+                  'name': name,
+                  'initialBalance': 100000,
+                  'currencyCode': 'IDR',
+                  'accountCategory': 'cash',
+                },
+              ))['id']
+              as String;
+      final api = await session(), outsider = await session();
+      final source = await account(api, 'Kas'),
+          destination = await account(api, 'Saku');
+      final otherSource = await account(outsider, 'Kas lain');
+      const inside = '2025-02-18T09:00:00.000Z';
+      Future<void> entry(
+        ServerSession client,
+        String bank,
+        int delta,
+        String time,
+      ) async {
+        final book = await ServerBook.load(client);
+        final change = book.entry(
+          source: bank,
+          delta: delta,
+          note: 'Bukti uji',
+          category: book.categories.first['id'],
+        );
+        change['body']['payload']['time'] = time;
+        await book.submit(change);
+      }
+
+      await entry(api, source, 30000, inside);
+      await entry(api, source, -12000, inside);
+      await entry(api, source, -5000, '2025-02-19T09:00:00.000Z');
+      await entry(outsider, otherSource, 90000, inside);
+      final moving = await ServerBook.load(api);
+      final transfer = moving.entry(
+        source: source,
+        destination: destination,
+        delta: -9000,
+        note: 'Antarrekening',
+      );
+      transfer['body']['payload']['time'] = inside;
+      await moving.submit(transfer);
+      final book = await ServerBook.load(api);
+      final range = WealthRange.parse('2025-02-11', '2025-02-18', book.now);
+      final report = await WealthDrivers.load(book, range);
+      final movement = report.periods.single;
+      expect(
+        (movement.from, movement.to),
+        (DateTime.utc(2025, 2, 11), DateTime.utc(2025, 2, 18)),
+      );
+      expect(
+        (movement.income, movement.expenses, movement.savings, movement.growth),
+        (3000000, 1200000, 1800000, 0),
+      );
+      final otherReport = await WealthDrivers.load(
+        await ServerBook.load(outsider),
+        range,
+      );
+      expect(otherReport.periods.single.savings, 9000000);
+      final history = await WealthHistory.load(
+        book,
+        WealthRange.recent(book.now),
+      );
+      expect(history.points.last.net, 21300000);
+      expect(history.points.last.liabilities, 0);
+      expect((await ServerBook.load(outsider)).total, 190000);
+      await api.logout();
+      await api.login(
+        '${uuid.v4()}@example.test',
+        uuid.v4(),
+        name: 'Buku pengganti',
+      );
+      await expectLater(
+        WealthDrivers.load(book, range),
+        throwsA(isA<Refusal>().having((e) => e.status, 'status', 403)),
+      );
+    },
+  );
+
   test('Ganti kata sandi, rotasi sesi dan pertahankan antrean', () async {
     const uuid = Uuid();
     final vault = Memory();

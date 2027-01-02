@@ -32,33 +32,13 @@ extension _Resources on _ServerPageState {
     }
     final kind = _Family.values[choice];
     try {
+      if (kind == _Family.wealth) return await showWealth();
       final pathForList = switch (kind) {
         _Family.bills => '${kind.path}?sortBy=dueDate',
-        _Family.wealth => wealthRange(book.now),
         _ => kind.path,
       };
       final data = await api.request(pathForList);
       if (!mounted || hidden) return;
-      if (kind == _Family.wealth) {
-        final points = rowsOf((data as Json)['points']);
-        await sheet<void>(
-          context,
-          kind.title,
-          (c) => [
-            if (data['degraded'] != null && data['degraded'] != false)
-              txt('Sebagian harga acuan belum tersedia.', 13, lemon),
-            if (points.isEmpty) txt('Belum ada histori.'),
-            for (final point in points.reversed) ...[
-              gap(14),
-              txt(dayOf(DateTime.parse(point['date'])), 12, muted),
-              figure(rp(rupiah(point['netWorth'])), 22),
-              info('Aset', rp(rupiah(point['assetsTotal']))),
-              info('Kewajiban', rp(rupiah(point['liabilitiesTotal']))),
-            ],
-          ],
-        );
-        return;
-      }
       final items = rowsOf(data is Json ? data['data'] : data).where(
         (row) => kind == _Family.debts
             ? book.ownsLoan(row)

@@ -8,7 +8,7 @@ extension _ServerOverview on _ServerPageState {
     final points = data.points;
     final last = points.lastOrNull;
     final peak = points.fold<int>(1, (n, e) {
-      final magnitude = rupiah(e['netWorth']).abs();
+      final magnitude = reportCents(e['netWorth']).abs();
       return n > magnitude ? n : magnitude;
     });
     Widget card(String title, IconData icon, List<Widget> children) => Padding(
@@ -73,7 +73,7 @@ extension _ServerOverview on _ServerPageState {
           if (last == null)
             txt('Belum ada riwayat.', 13, muted)
           else ...[
-            figure(rp(rupiah(last['netWorth'])), 24, mint),
+            figure(reportRupiah(reportCents(last['netWorth'])), 24, mint),
             txt('Per ${last['date']}', 12, muted),
             gap(10),
             for (final point in points.reversed) ...[
@@ -84,7 +84,10 @@ extension _ServerOverview on _ServerPageState {
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: figure(rp(rupiah(point['netWorth'])), 13),
+                      child: figure(
+                        reportRupiah(reportCents(point['netWorth'])),
+                        13,
+                      ),
                     ),
                   ),
                 ],
@@ -92,8 +95,8 @@ extension _ServerOverview on _ServerPageState {
               gap(4),
               ExcludeSemantics(
                 child: LinearProgressIndicator(
-                  value: rupiah(point['netWorth']).abs() / peak,
-                  color: rupiah(point['netWorth']) < 0 ? red : corn,
+                  value: reportCents(point['netWorth']).abs() / peak,
+                  color: reportCents(point['netWorth']) < 0 ? red : corn,
                   backgroundColor: panel,
                 ),
               ),
@@ -105,8 +108,11 @@ extension _ServerOverview on _ServerPageState {
           if (last == null)
             txt('Belum ada riwayat.', 13, muted)
           else ...[
-            info('Aset', rp(rupiah(last['assetsTotal']))),
-            info('Kewajiban', rp(rupiah(last['liabilitiesTotal']))),
+            info('Aset', reportRupiah(reportCents(last['assetsTotal']))),
+            info(
+              'Kewajiban',
+              reportRupiah(reportCents(last['liabilitiesTotal'])),
+            ),
             txt('Nilai bertanda mengikuti laporan server.', 12, muted),
           ],
         ]),
