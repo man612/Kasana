@@ -25,6 +25,7 @@ import CurrenciesModel from './currencies.model';
 import ExchangeRatesModel from './exchange-rates.model';
 import FeatureUsagesModel from './feature-usages.model';
 import GoalAccountsModel from './goal-accounts.model';
+import GoalShareChangesModel from './goal-share-changes.model';
 import GoalsModel from './goals.model';
 import ImportBatchAccountEffectsModel from './import-batch-account-effects.model';
 import ImportBatchesModel from './import-batches.model';
@@ -175,6 +176,7 @@ const models = [
   BudgetPlanAccountsModel,
   GoalsModel,
   GoalAccountsModel,
+  GoalShareChangesModel,
 ];
 
 const sequelize = new Sequelize({

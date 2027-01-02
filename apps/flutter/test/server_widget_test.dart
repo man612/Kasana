@@ -367,6 +367,38 @@ class _Fixture implements HttpClientAdapter {
           'targetAmount': 100,
           'insights': null,
         };
+      case '/goals/target/share-changes':
+        expectSync(options.method, 'GET');
+        final older = Uri.parse(options.path).queryParameters['cursor'] == '21';
+        result = {
+          'changes': [
+            if (goalWrites > 0)
+              {
+                'changedAt': stamp,
+                'before': [
+                  {
+                    'accountId': 'a1',
+                    'accountName': 'Tunai',
+                    'sharePercent': older ? 25 : 30.25,
+                  },
+                ],
+                'after': [
+                  {
+                    'accountId': 'a1',
+                    'accountName': 'Tunai',
+                    'sharePercent': older ? 30.25 : 45,
+                  },
+                  if (!older)
+                    {
+                      'accountId': 'a3',
+                      'accountName': 'Tabungan',
+                      'sharePercent': 50,
+                    },
+                ],
+              },
+          ],
+          'next': goalWrites > 0 && !older ? '21' : null,
+        };
       case '/budget-plans':
         result = [plan];
       case '/budget-plans/test':
@@ -2553,6 +2585,17 @@ void main() {
         await choose('Simpan');
         expect(fixture.goalWrites, 1);
         expect(fixture.balance, 50000);
+
+        await choose('Rencana, aset dan pengaturan');
+        await choose('Target tabungan');
+        await choose('Dana darurat');
+        await choose('Riwayat pembagian');
+        expect(find.text('30,25% → 45%'), findsOneWidget);
+        expect(find.text('0% → 50%'), findsOneWidget);
+        await choose('Lebih lama');
+        expect(find.text('25% → 30,25%'), findsOneWidget);
+        await choose('Lebih baru');
+        expect(find.text('30,25% → 45%'), findsOneWidget);
       });
       testWidgets('Riwayat target tabungan di $width dp', (t) async {
         t.view.devicePixelRatio = 1;

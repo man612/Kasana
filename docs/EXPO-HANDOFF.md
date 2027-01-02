@@ -2,6 +2,12 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · riwayat perubahan pembagian target
+
+**Target tabungan → Riwayat pembagian** menampilkan waktu dalam zona buku dan perubahan persentase per rekening. Nama rekening disimpan saat perubahan disetujui. Riwayat dimulai dari penyuntingan Flutter yang ditinjau dan ditulis dalam transaksi yang sama dengan pembagiannya. Halaman lanjutan membaca perubahan yang lebih lama.
+
+Migrasi berhasil pada PostgreSQL sintetis. Uji API memeriksa satu catatan setelah permintaan diulang, rincian sebelum dan sesudah, pemisahan pemilik dan batas halaman. Enam uji Flutter 320 dan 393 dp, analisis, typecheck dan lint backend lulus. Berikutnya, lanjutkan inventaris barang di luar katalog kendaraan.
+
 ## Flutter · ubah pembagian target tabungan
 
 Di rincian target aktif atau dijeda yang memakai persentase, **Ubah pembagian** meninjau bagian sebelum dan sesudah pada tiap rekening yang berubah. Server memeriksa versi target, pembagian sebelumnya, pemilik rekening dan jatah tersedia dalam satu transaksi. Permintaan ulang dengan hasil pembagian yang sudah cocok mengembalikan keadaan tersimpan.

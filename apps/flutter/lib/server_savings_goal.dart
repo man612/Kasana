@@ -158,7 +158,7 @@ extension _ServerSavingsGoal on _ServerPageState {
         goal['updatedAt'] is String &&
         goal['id'] is String &&
         allocations.every((a) => a['sharePercent'] is num);
-    final edit = await sheet<bool>(
+    final action = await sheet<String>(
       context,
       goal['name'],
       (c) => [
@@ -196,9 +196,13 @@ extension _ServerSavingsGoal on _ServerPageState {
         ],
         if (editable)
           TextButton(
-            onPressed: () => Navigator.pop(c, true),
+            onPressed: () => Navigator.pop(c, 'edit'),
             child: const Text('Ubah pembagian'),
           ),
+        TextButton(
+          onPressed: () => Navigator.pop(c, 'history'),
+          child: const Text('Riwayat pembagian'),
+        ),
         gap(16),
         txt('Riwayat akhir bulan', 15, white, 650),
         gap(6),
@@ -235,8 +239,82 @@ extension _ServerSavingsGoal on _ServerPageState {
         ],
       ],
     );
-    if (edit == true && mounted && active(generation)) {
-      await saveSavingsGoal(existing: goal);
+    if (action == null || !mounted || !active(generation)) return;
+    if (action == 'history') {
+      return showGoalShareHistory(path, generation);
     }
+    await saveSavingsGoal(existing: goal);
+  }
+
+  Future<void> showGoalShareHistory(String path, int generation) async {
+    final cursors = <String?>[null];
+    final zone = book.zone;
+    while (active(generation)) {
+      final cursor = cursors.last;
+      final page = await api.exchange(
+        '$path/share-changes${cursor == null ? '' : '?cursor=$cursor'}',
+      );
+      if (!mounted || !active(generation)) return;
+      final changes = rowsOf(page['changes']);
+      final next = page['next'] as String?;
+      final older = await sheet<bool>(
+        context,
+        'Riwayat pembagian',
+        (c) => [
+          if (changes.isEmpty)
+            txt('Belum ada perubahan yang tercatat.', 13, muted),
+          for (final change in changes) goalShareChange(change, zone),
+          if (cursors.length > 1)
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Lebih baru'),
+            ),
+          if (next != null)
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Lebih lama'),
+            ),
+        ],
+      );
+      if (older == null) return;
+      if (older) {
+        cursors.add(next!);
+      } else {
+        cursors.removeLast();
+      }
+    }
+  }
+
+  Widget goalShareChange(Json change, int zone) {
+    final date = localTime(DateTime.parse(change['changedAt']), zone);
+    final before = {
+      for (final a in rowsOf(change['before'])) a['accountId']: a,
+    };
+    final after = {for (final a in rowsOf(change['after'])) a['accountId']: a};
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: group(
+        [
+          txt(
+            '${dateLabel(date)} · ${timeLabel(date)} ${zones[zone]}',
+            13,
+            white,
+            630,
+          ),
+          for (final id in {...before.keys, ...after.keys})
+            if (before[id]?['sharePercent'] != after[id]?['sharePercent'])
+              info(
+                after[id]?['accountName'] ??
+                    before[id]?['accountName'] ??
+                    'Rekening tidak aktif',
+                '${goalPercentText(reportCents(before[id]?['sharePercent'] ?? 0))}%'
+                ' → ${goalPercentText(reportCents(after[id]?['sharePercent'] ?? 0))}%',
+                inset: 6,
+              ),
+        ],
+        color: raised,
+        pad: 12,
+      ),
+    );
   }
 }

@@ -10,6 +10,7 @@ import { Money } from '@common/types/money';
 import { ConflictError } from '@js/errors';
 import { removeUndefinedKeys } from '@js/helpers';
 import GoalAccounts from '@models/goal-accounts.model';
+import GoalShareChanges, { type GoalShareSnapshot } from '@models/goal-share-changes.model';
 import type Goals from '@models/goals.model';
 import { lockAccountRow } from '@services/accounts/lock-account-row';
 import { applyLogoWrite } from '@services/brand-logos';
@@ -29,6 +30,7 @@ async function saveReviewedShares(goal: Goals, review: ShareReview, next: GoalAc
   if (goal.currencyCode !== 'IDR' || !GOAL_STATUSES_HOLDING_SHARES.includes(goal.status)) throw shareConflict();
   const nextIds = new Set(next.map(({ accountId }) => accountId));
   const accountIds = [...new Set([...nextIds, ...review.before.map(({ accountId }) => accountId)])].toSorted();
+  const names = new Map<RecordId, string>();
   for (const accountId of accountIds) {
     const account = await lockAccountRow({ accountId, userId: goal.userId, noKey: true });
     if (
@@ -39,6 +41,7 @@ async function saveReviewedShares(goal: Goals, review: ShareReview, next: GoalAc
         account.type !== ACCOUNT_TYPES.system)
     )
       throw shareConflict();
+    if (account) names.set(accountId, account.name);
   }
   const current = await GoalAccounts.findAll({ where: { goalId: goal.id } });
   const matches = (other: typeof next) =>
@@ -60,6 +63,17 @@ async function saveReviewedShares(goal: Goals, review: ShareReview, next: GoalAc
   });
   goal.changed('updatedAt', true);
   await goal.save({ fields: ['updatedAt'] });
+  const snapshot = (shares: GoalAccountShareInput[]): GoalShareSnapshot[] =>
+    shares.map(({ accountId, sharePercent }) => {
+      if (sharePercent == null) throw shareConflict();
+      return { accountId, accountName: names.get(accountId) ?? null, sharePercent };
+    });
+  await GoalShareChanges.create({
+    goalId: goal.id,
+    changedAt: goal.updatedAt,
+    before: snapshot(review.before),
+    after: snapshot(next),
+  });
 }
 
 /** Pause, archive and unarchive are status changes here. Archiving releases the shares; unarchiving re-checks and re-places them. */

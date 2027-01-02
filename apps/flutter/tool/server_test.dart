@@ -307,6 +307,22 @@ void main() {
       b: 5000,
     });
     expect((await ServerBook.load(api)).total, 603);
+    final historyPath = '$path/share-changes';
+    final changeLog = await api.exchange(historyPath);
+    final change = rowsOf(changeLog['changes']).single;
+    expect(changeLog['next'], isNull);
+    expect(change['changedAt'], edited['updatedAt']);
+    expect(change['before'].first, {
+      'accountId': a,
+      'accountName': 'Tunai',
+      'sharePercent': 25,
+    });
+    expect(change['after'].first['sharePercent'], 30.25);
+    expect((await api.exchange('$historyPath?cursor=1'))['changes'], isEmpty);
+    await expectLater(
+      outsider.exchange(historyPath),
+      throwsA(isA<Refusal>().having((e) => e.status, 'status', 404)),
+    );
   });
   test(
     'Dua catatan mirip dipilih eksplisit dengan versi kedua mutasi',
