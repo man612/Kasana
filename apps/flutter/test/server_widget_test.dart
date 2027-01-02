@@ -677,6 +677,7 @@ class _Fixture implements HttpClientAdapter {
             'type': occurrenceCap == null ? 'subscription' : 'installment',
             'maxOccurrences': occurrenceCap,
             'paidPeriodsCount': 0,
+            'consumedPeriodsCount': occurrenceCap == null ? 0 : 1,
             'notifyEmail': false,
             'currentPeriod': completedBill
                 ? null
@@ -1098,6 +1099,7 @@ class _Fixture implements HttpClientAdapter {
           expectSync(body['payload']['due'], '2099-02-12');
           expectSync(body['payload']['newDue'], '2099-02-14');
           expectSync(body['payload']['zone'], 'WIT');
+          expectSync(body['payload']['occurrences'], {'total': 4, 'used': 1});
           posts++;
           result = {
             'command': body['command'],
@@ -2471,6 +2473,7 @@ void main() {
             find.byKey(const ValueKey('remote-due')),
             '2099-02-14',
           );
+          await t.enterText(find.byKey(const ValueKey('remote-total')), '4');
           await choose('Periksa perubahan');
         }
 
@@ -2479,6 +2482,7 @@ void main() {
         expect(find.text('Rp2.750'), findsOneWidget);
         expect(find.text('Nominal sebelumnya'), findsOneWidget);
         expect(find.text('Jumlah periode'), findsOneWidget);
+        expect(find.text('Sisa periode'), findsOneWidget);
         expect(fixture.posts, 0);
         await capture(t, shot, width, 'ubah-jadwal');
         await choose('Kembali');

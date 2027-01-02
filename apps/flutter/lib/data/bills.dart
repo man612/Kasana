@@ -265,13 +265,20 @@ extension ScheduleBook on ServerBook {
     required int amount,
     required String frequency,
     required String due,
+    int? maxOccurrences,
   }) {
+    final used = row['consumedPeriodsCount'];
     if (!canEditBill(row) ||
         name.trim().isEmpty ||
         name.trim().length > 200 ||
         amount < 1 ||
         amount > 999999999999 ||
-        !billFrequencies.containsKey(frequency)) {
+        !billFrequencies.containsKey(frequency) ||
+        (maxOccurrences != null &&
+            (row['type'] != 'installment' ||
+                used is! int ||
+                maxOccurrences <= used ||
+                maxOccurrences > billOccurrenceLimit))) {
       throw const Refusal(422);
     }
     return _changeBill(row, 'editBill', {
@@ -280,6 +287,8 @@ extension ScheduleBook on ServerBook {
       'frequency': frequency,
       'newDue': _date(due),
       'zone': zones[zone],
+      if (maxOccurrences != null)
+        'occurrences': {'total': maxOccurrences, 'used': used},
     });
   }
 

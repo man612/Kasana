@@ -2,6 +2,12 @@
 
 Pintasan Yasman **`lanjut lajur paling baru`** memakai prosedur di [AGENTS.md](../AGENTS.md). Baca bagian ini, lalu milestone paling baru untuk mengetahui hasil terakhir dan langkah berikutnya. Checkpoint yang berlaku adalah HEAD GitHub cabang `product/flutter-indonesia`.
 
+## Flutter · ubah jumlah periode cicilan aktif
+
+Di **Tagihan → Ubah jadwal**, cicilan manual aktif dapat mengubah jumlah periode total. Tinjauan menampilkan jumlah yang sudah terpakai dan sisa setelah perubahan. Periode yang dibayar atau dilewati sama-sama terpakai. Server memeriksa hitungan dan versi yang ditinjau serta mempertahankan periode yang masih terbuka. Jumlah baru harus menyisakan setidaknya satu periode. Perpanjangan cicilan yang sudah selesai menjadi tahap berikutnya.
+
+Lima skenario API sintetis, uji widget 320 dan 393 dp, analisis, typecheck, serta lint lulus. Uji menolak hitungan terpakai yang kedaluwarsa dan batas yang menutup periode aktif, menerima perubahan 2 → 3 → 2, dan memeriksa saldo serta identitas periode.
+
 ## Flutter · koreksi periode cicilan terbatas
 
 Di **Tagihan**, pengeluaran yang sudah tercatat dapat ditautkan ke cicilan manual, termasuk periode terakhir. **Riwayat periode → Buka ulang periode** memperbaiki periode terakhir yang dibayar atau dilewati. Cicilan yang sudah selesai kembali aktif pada periode yang sama. Pengeluaran yang sudah tercatat tetap di jurnal dan bisa ditautkan kembali. Jumlah periode tetap mengikuti batas saat ini.

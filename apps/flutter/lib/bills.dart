@@ -335,6 +335,8 @@ extension _Bills on _ServerPageState {
     final today = localTime(widget.clock(), book.zone);
     final originalDue = row['currentPeriod']['dueDate'] as String;
     final originalAmount = rupiah(row['expectedAmount']);
+    final originalTotal = row['maxOccurrences'] as int?;
+    final used = row['consumedPeriodsCount'];
     final current = book;
     final fields = await _form(context, 'Ubah jadwal tagihan', {
       'name': _Field(
@@ -353,6 +355,19 @@ extension _Bills on _ServerPageState {
         initial: row['frequency'],
         choices: billFrequencies,
       ),
+      if (row['type'] == 'installment' && originalTotal != null && used is int)
+        'total': _Field(
+          'Jumlah periode total',
+          initial: '$originalTotal',
+          numeric: true,
+          validate: (value) {
+            final total = int.tryParse(value);
+            if (total == null || total <= used || total > billOccurrenceLimit) {
+              return 'Isi minimal ${used + 1} periode (terpakai $used).';
+            }
+            return null;
+          },
+        ),
       'due': _Field(
         'Jatuh tempo berikutnya',
         initial: originalDue,
@@ -371,10 +386,12 @@ extension _Bills on _ServerPageState {
         frequency = fields['frequency']!,
         due = fields['due']!;
     final amount = int.parse(fields['amount']!);
+    final total = int.tryParse(fields['total'] ?? '') ?? originalTotal;
     if (name == row['name'] &&
         amount == originalAmount &&
         frequency == row['frequency'] &&
-        due == originalDue) {
+        due == originalDue &&
+        total == originalTotal) {
       warn('Jadwal belum diubah.');
       return;
     }
@@ -384,6 +401,7 @@ extension _Bills on _ServerPageState {
       amount: amount,
       frequency: frequency,
       due: due,
+      maxOccurrences: total == originalTotal ? null : total,
     );
     await submit(command, 'Periksa perubahan jadwal', [
       billSummary(
@@ -394,7 +412,7 @@ extension _Bills on _ServerPageState {
         amount: amount,
         state: zones[current.zone],
         tone: corn,
-        maxOccurrences: row['maxOccurrences'] as int?,
+        maxOccurrences: total,
         paidPeriods: row['maxOccurrences'] == null
             ? null
             : row['paidPeriodsCount'] as int?,
@@ -403,6 +421,11 @@ extension _Bills on _ServerPageState {
         info('Nominal sebelumnya', rp(originalAmount)),
       if (due != originalDue)
         info('Jatuh tempo sebelumnya', _billDate(originalDue)),
+      if (total != originalTotal && total != null && used is int) ...[
+        info('Jumlah sebelumnya', '$originalTotal periode'),
+        info('Sudah terpakai', '$used periode'),
+        info('Sisa periode', '${total - used} periode'),
+      ],
       txt('Perubahan berlaku mulai periode yang terbuka.', 13, muted),
     ]);
   }

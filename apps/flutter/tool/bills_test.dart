@@ -132,7 +132,30 @@ void main() {
       book = await load();
       expect(book.total, 80000);
       expect(await book.journal(), isEmpty);
-      await BillCheck.submit(book, edited, pay: true);
+      expect(edited['consumedPeriodsCount'], 0);
+      final expand = book.editBill(
+        edited,
+        name: edited['name'],
+        amount: 17000,
+        frequency: 'weekly',
+        due: nextDue,
+        maxOccurrences: 3,
+      );
+      final staleCount = book.editBill(
+        edited,
+        name: edited['name'],
+        amount: 17000,
+        frequency: 'weekly',
+        due: nextDue,
+        maxOccurrences: 4,
+      );
+      staleCount['body']['payload']['occurrences']['used'] = 1;
+      await expectLater(post(peer, staleCount), status(409));
+      await book.submit(expand);
+      final expanded = await bill();
+      expect(expanded['maxOccurrences'], 3);
+      expect(expanded['currentPeriod'], edited['currentPeriod']);
+      await BillCheck.submit(book, expanded, pay: true);
       book = await load();
       final live = await bill();
       final liveHistory = (await billHistory(api, live['id'], 0)).periods;
@@ -153,6 +176,17 @@ void main() {
       expect(openPeriod['currentPeriod']['dueDate'], advanced);
       book = await load();
       expect(book.total, 63000);
+      expect(openPeriod['consumedPeriodsCount'], 1);
+      final noOpen = book.editBill(
+        openPeriod,
+        name: 'Bentrok',
+        amount: 15000,
+        frequency: 'weekly',
+        due: advanced,
+        maxOccurrences: 2,
+      );
+      noOpen['body']['payload']['occurrences']['total'] = 1;
+      await expectLater(post(peer, noOpen), status(409));
       final consumedDate = book.editBill(
         openPeriod,
         name: 'Bentrok',
@@ -168,11 +202,13 @@ void main() {
           amount: 15000,
           frequency: 'monthly',
           due: advanced,
+          maxOccurrences: 2,
         ),
       );
       final second = await bill();
       expect(second['currentPeriod'], openPeriod['currentPeriod']);
       expect(second['paidPeriodsCount'], 1);
+      expect(second['maxOccurrences'], 2);
       expect((await load()).total, 63000);
       await BillCheck.submit(await load(), second, pay: true);
       final done = await bill();
@@ -327,6 +363,7 @@ void main() {
     await BillCheck.submit(await ServerBook.load(api), next, pay: false);
     final done = await bill();
     expect(done['completedAt'], isNotNull);
+    expect(done['consumedPeriodsCount'], 2);
     expect(done['isActive'], false);
     expect(done['currentPeriod'], isNull);
     expect(book.canResumeBill(done), false);

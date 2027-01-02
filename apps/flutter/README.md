@@ -221,6 +221,8 @@ Di **Buku server → Rencana, aset dan pengaturan → Tagihan**, pilih tagihan m
 
 Alur ini mendukung cicilan terbatas. Buka ulang periode terakhir dari **Riwayat periode** untuk mengaktifkan kembali cicilan yang sudah selesai dan menautkan kembali pengeluaran yang sesuai.
 
+Untuk cicilan manual aktif, **Ubah jadwal → Jumlah periode total** meninjau periode yang sudah terpakai dan sisa baru. Sisakan setidaknya satu periode untuk jadwal yang terbuka.
+
 Untuk merekam ulang di host, jalankan dari apps/flutter dengan dependensi terkunci dan direktori keluaran kosong di luar repo.
 
 ```sh

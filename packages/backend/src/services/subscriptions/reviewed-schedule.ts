@@ -54,6 +54,7 @@ export type ScheduleCommand =
         frequency: SUBSCRIPTION_FREQUENCIES;
         newDue: string;
         zone: IndonesiaZone;
+        occurrences?: { total: number; used: number };
       };
     };
 
@@ -115,6 +116,17 @@ async function editSchedule(actor: number, review: Extract<ScheduleCommand, { op
     throw changed();
 
   const dueChanged = current.dueDate !== review.newDue;
+  const occurrences = review.occurrences;
+  if (occurrences) {
+    if (row.type !== SUBSCRIPTION_TYPES.installment || row.maxOccurrences == null) throw changed();
+    const used = await SubscriptionPeriods.count({
+      where: {
+        subscriptionId: row.id,
+        status: [SUBSCRIPTION_PERIOD_STATUSES.paid, SUBSCRIPTION_PERIOD_STATUSES.skipped],
+      },
+    });
+    if (occurrences.used !== used || occurrences.total <= used) throw changed();
+  }
   if (dueChanged) {
     const consumed = await SubscriptionPeriods.findOne({
       where: {
@@ -127,7 +139,8 @@ async function editSchedule(actor: number, review: Extract<ScheduleCommand, { op
   } else if (
     row.name === review.name &&
     row.expectedAmount.toNumber() === review.amount &&
-    row.frequency === review.frequency
+    row.frequency === review.frequency &&
+    (!occurrences || occurrences.total === row.maxOccurrences)
   ) {
     throw changed();
   }
@@ -137,6 +150,7 @@ async function editSchedule(actor: number, review: Extract<ScheduleCommand, { op
     name: review.name,
     expectedAmount: review.amount,
     frequency: review.frequency,
+    ...(occurrences ? { maxOccurrences: occurrences.total } : {}),
     ...(dueChanged
       ? {
           dueDate: review.newDue,
@@ -151,7 +165,7 @@ async function editSchedule(actor: number, review: Extract<ScheduleCommand, { op
     updated.name !== review.name ||
     updated.expectedAmount !== review.amount ||
     updated.frequency !== review.frequency ||
-    (updated.maxOccurrences ?? null) !== (row.maxOccurrences ?? null)
+    (updated.maxOccurrences ?? null) !== (occurrences?.total ?? row.maxOccurrences ?? null)
   )
     throw changed();
   return [row.id];

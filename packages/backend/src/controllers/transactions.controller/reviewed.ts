@@ -127,6 +127,12 @@ const commandSchema = z.discriminatedUnion('operation', [
       frequency: z.enum(SUBSCRIPTION_FREQUENCIES),
       newDue: dateBound(),
       zone: z.enum(['WIB', 'WITA', 'WIT']),
+      occurrences: z
+        .strictObject({
+          total: z.number().int().positive().max(2_147_483_647),
+          used: z.number().int().nonnegative().max(2_147_483_647),
+        })
+        .optional(),
     }),
   }),
   z.strictObject({

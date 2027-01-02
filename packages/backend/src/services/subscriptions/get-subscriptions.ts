@@ -106,6 +106,7 @@ interface SubscriptionListItem extends SubscriptionBase {
   /** Count of periods already paid. Paired with `maxOccurrences` it renders the
    *  "N of M paid" installment progress without fetching the full periods array. */
   paidPeriodsCount: number;
+  consumedPeriodsCount: number;
   /**
    * Effective next-due date (YYYY-MM-DD): the earliest open period's `dueDate` for a
    * scheduled subscription, else derived from the latest linked active non-planned
@@ -212,21 +213,26 @@ export const getSubscriptions = async ({
 
   const subscriptionIds = mapped.map((item) => item.id);
 
-  // One grouped query for the paid-period count across the result set, keyed by
-  // subscription. Aggregate-only (no Money columns), so raw rows are safe.
-  const paidCountRows = (await SubscriptionPeriods.findAll({
+  // Group closed periods once for both the paid count and the installment cap.
+  const countRows = (await SubscriptionPeriods.findAll({
     where: {
       subscriptionId: { [Op.in]: subscriptionIds },
-      status: SUBSCRIPTION_PERIOD_STATUSES.paid,
+      status: { [Op.in]: [SUBSCRIPTION_PERIOD_STATUSES.paid, SUBSCRIPTION_PERIOD_STATUSES.skipped] },
     },
-    attributes: ['subscriptionId', [fn('COUNT', col('id')), 'count']],
-    group: ['subscriptionId'],
+    attributes: ['subscriptionId', 'status', [fn('COUNT', col('id')), 'count']],
+    group: ['subscriptionId', 'status'],
     raw: true,
-  })) as unknown as Array<{ subscriptionId: string; count: string | number }>;
+  })) as unknown as Array<{ subscriptionId: string; status: string; count: string | number }>;
 
   const paidCountBySubscriptionId = new Map<string, number>();
-  for (const row of paidCountRows) {
-    paidCountBySubscriptionId.set(row.subscriptionId, Number(row.count));
+  const consumedCountBySubscriptionId = new Map<string, number>();
+  for (const row of countRows) {
+    const count = Number(row.count);
+    if (row.status === SUBSCRIPTION_PERIOD_STATUSES.paid) paidCountBySubscriptionId.set(row.subscriptionId, count);
+    consumedCountBySubscriptionId.set(
+      row.subscriptionId,
+      (consumedCountBySubscriptionId.get(row.subscriptionId) ?? 0) + count,
+    );
   }
 
   // Single query for all open periods across the result set.
@@ -284,6 +290,7 @@ export const getSubscriptions = async ({
       currentPeriod,
       paymentVersion: paymentVersion(item, tagIdsBySubscriptionId.get(item.id) ?? []),
       paidPeriodsCount: paidCountBySubscriptionId.get(item.id) ?? 0,
+      consumedPeriodsCount: consumedCountBySubscriptionId.get(item.id) ?? 0,
       nextDueDate: resolveNextExpectedDate({
         startDate: item.startDate,
         frequency: item.frequency,
