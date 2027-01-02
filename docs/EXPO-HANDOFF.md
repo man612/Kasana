@@ -1,5 +1,13 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · checkpoint CI dan APK terverifikasi
+
+Kode aplikasi dan API pada [cc9af9654](https://github.com/man612/Kasana/commit/cc9af96542f3ae3eb3d5388f726592bbf9729c62). [CI](https://github.com/man612/Kasana/actions/runs/53270286823) lulus untuk analisis, tes Flutter, Studio web, kompilasi ARM64 dan verifikasi tanda tangan debug. [APK uji](https://github.com/man612/Kasana/actions/runs/53270286823/artifacts/18455255423) diunduh. Digest arsip cocok dengan GitHub, SHA-256 APK cocok dengan manifest, dan pustaka SQLCipher ARM64 ada di dalamnya. SHA-256 APK `209e7c134f7646423841e92b1295a94571949a9c170586b9a142a0185fe3dea7`.
+
+Pemeriksaan host mencakup 130 tes Flutter dan 16 skenario API sintetis, termasuk bukti perintah, dua sesi, WIT dan regresi tagihan serta pinjaman. Hasil 320 dan 393 dp ada di [draf desain](../DESIGN.md#draf-flutter--tinjauan-investasi-dan-csv).
+
+Komputer Windows Yasman online. Dua pemeriksaan ADB menghasilkan daftar perangkat kosong. Uji Moto G45 menunggu sambungan dan iOS menunggu Mac. Status paritas per menu dan format yang menunggu keputusan ada di [matriks](FLUTTER-PARITAS.md). Catatan ini diterbitkan sebagai commit dokumentasi sesudah revisi APK.
+
 ## Flutter · draf tinjauan dan pemilih dokumen
 
 Lanjutan dari [c9c8eb4da](https://github.com/man612/Kasana/commit/c9c8eb4daf8f03530f39fc6fbc30299aca5897c0). Nominal investasi, saldo setelah impor dan cakupan ekspor kini menjadi fokus tinjauan. [Draf dan tangkapan 320 serta 393 dp](../DESIGN.md#draf-flutter--tinjauan-investasi-dan-csv) mengikuti grafit, angka tabular dan aksen yang sudah digunakan. Gestur dan susunan tambah transaksi Kotlin tetap menjadi acuan.
