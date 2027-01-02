@@ -3,8 +3,10 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lajur/book.dart' show instantOf;
 import 'package:lajur/data/session.dart';
 import 'package:lajur/data/server_book.dart';
+import 'package:lajur/data/statement.dart';
 import 'package:lajur/data/overview.dart';
 import 'package:lajur/data/reviewed.dart';
 import 'package:lajur/data/wealth.dart';
@@ -339,14 +341,49 @@ void main() {
       );
       book = await load();
       expect(book.total, 210000);
-      final lines = book.statement(
-        'REF-1;2025-01-02 10:15;-3000;Jajan\nREF-2;2025-01-02 11:00;+4000;Uang',
+      final csv = StatementTable.parse(
+        '\uFEFFmemo,ID,amount,tanggal\r\n"Jajan, ""uji""",REF-1,-3000,2025-01-02 10:15\r\nUang,REF-2,+4000,2025-01-02',
+        ',',
+      );
+      final lines = book.statementRows(
+        csv.select([1, 3, 2, 0]),
+        dateOnly: true,
+      );
+      expect(lines.first['note'], 'Jajan, "uji"');
+      expect(
+        lines.last['time'],
+        instantOf(DateTime.utc(2025, 1, 2), book.zone).toIso8601String(),
       );
       await book.submit(book.draft('import', b, payload: lines));
       book = await load();
       expect(book.total, 211000);
       expect(await book.journal(search: 'Rp3.000'), hasLength(1));
       expect(await book.journal(month: DateTime.utc(2025, 1)), hasLength(2));
+      final duplicate = book.draft(
+        'import',
+        b,
+        payload: [
+          {...lines.last, 'reference': 'REF-BARU', 'note': 'Baris gugur'},
+          lines.first,
+        ],
+      );
+      await expectLater(
+        api.exchange(
+          '/transactions/reviewed',
+          body: duplicate['body'],
+          key: duplicate['key'],
+        ),
+        throwsA(isA<Refusal>().having((error) => error.status, 'status', 409)),
+      );
+      book = await load();
+      expect(book.total, 211000);
+      expect(await book.journal(search: 'Baris gugur'), isEmpty);
+      expect(() => csv.select([0, 0, 2, 3]), throwsFormatException);
+      expect(
+        () => StatementTable.parse('a,b,c,d\n"tidak ditutup', ','),
+        throwsFormatException,
+      );
+      expect(book.statement('A\t2025-01-02 10:30\t1\tTeks'), hasLength(1));
       for (final bad in [
         'A;2025-02-30 10:30;1;Tanggal',
         'A;2025-01-02 10:30;0;Nol',

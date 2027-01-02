@@ -1,5 +1,11 @@
 # Lajur. • 2 Januari 2027 WIB
 
+## Flutter · pemetaan impor CSV IDR
+
+Lanjutan dari [45606ccd7](https://github.com/man612/Kasana/commit/45606ccd701725976404e60ce54de884ca667efe). **Catat di server → Impor mutasi** menerima teks bertanda dan tempelan CSV koma, titik koma atau TSV. Petakan kolom referensi, tanggal, rupiah dan catatan. Tanggal tanpa jam memakai tengah malam zona buku. Pratinjau menampilkan kategori, perubahan dan saldo akhir sebelum konfirmasi. Batas kelompok tetap 20 mutasi. Empat format yang dinonaktifkan menunggu keputusan cakupan.
+
+Uji API sintetis mencocokkan kutipan CSV, tengah malam lokal serta rollback seluruh kelompok saat referensi berulang. Uji widget 320 dan 393 dp memeriksa pemetaan dan konfirmasi.
+
 ## Flutter · rekonsiliasi arus investasi privat
 
 Dimulai dari [checkpoint af47474ef](https://github.com/man612/Kasana/commit/af47474efee2b51ffa6c5c16f2b74267b6737d60). [CI checkpoint](https://github.com/man612/Kasana/actions/runs/53264556044) lulus. Arsip APK ARM64 cocok dengan digest GitHub, checksum APK cocok, dan pustaka SQLCipher ARM64 ada di APK.

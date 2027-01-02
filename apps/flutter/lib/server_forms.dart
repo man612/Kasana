@@ -352,19 +352,34 @@ extension _Transactions on _ServerPageState {
   }
 
   Future<void> importRows() async {
+    final generation = _generation;
     final values = await _form(
       context,
       'Impor mutasi',
       {
         'bank': _Field('Rekening', choices: sources),
+        'format': const _Field(
+          'Format',
+          choices: {
+            'text': 'Teks mutasi',
+            ',': 'CSV dengan koma',
+            ';': 'CSV dengan titik koma',
+            '\t': 'TSV dengan tab',
+          },
+        ),
         'input': const _Field('Tempel mutasi', multiline: true),
       },
       hint:
-          'Maksimal 20 baris · ${zones[book.zone]}\nReferensi;YYYY-MM-DD HH:mm;±rupiah;catatan',
+          'Maksimal 20 mutasi · ${zones[book.zone]}. Teks mutasi memakai referensi, waktu, rupiah bertanda dan catatan. Pisahkan dengan titik koma atau tab.',
     );
-    if (!mounted || values == null) return;
+    if (!mounted || values == null || !active(generation)) return;
     try {
-      final lines = book.statement(values['input']!);
+      final format = values['format']!;
+      final input = values['input']!;
+      final lines = format == 'text'
+          ? book.statement(input)
+          : await _mapStatement(StatementTable.parse(input, format));
+      if (lines == null || !mounted || !active(generation)) return;
       final id = values['bank']!;
       final sum = lines.fold(0, (v, e) => v + rupiah(e['delta']));
       await submit(
@@ -392,6 +407,46 @@ extension _Transactions on _ServerPageState {
     } on FormatException catch (e) {
       warn(e.message);
     }
+  }
+
+  Future<List<Json>?> _mapStatement(StatementTable table) async {
+    final columns = table.choices;
+    final fields = await _form(
+      context,
+      'Petakan kolom mutasi',
+      {
+        'reference': _Field(
+          'Referensi',
+          choices: columns,
+          initial: table.guess({'referensi', 'reference', 'id'}, 0),
+        ),
+        'date': _Field(
+          'Waktu atau tanggal',
+          choices: columns,
+          initial: table.guess({'tanggal', 'waktu', 'date', 'time'}, 1),
+        ),
+        'amount': _Field(
+          'Rupiah bertanda',
+          choices: columns,
+          initial: table.guess({'rupiah', 'nominal', 'amount'}, 2),
+        ),
+        'note': _Field(
+          'Catatan',
+          choices: columns,
+          initial: table.guess({'catatan', 'note', 'description'}, 3),
+        ),
+      },
+      hint:
+          'Gunakan YYYY-MM-DD HH:mm atau YYYY-MM-DD untuk pukul 00:00 ${zones[book.zone]}. Rupiah utuh tanpa pemisah ribuan.',
+    );
+    if (fields == null || !mounted) return null;
+    return book.statementRows(
+      table.select([
+        for (final key in ['reference', 'date', 'amount', 'note'])
+          int.parse(fields[key]!),
+      ]),
+      dateOnly: true,
+    );
   }
 
   Future<void> detail(Json row) async {

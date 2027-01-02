@@ -27,6 +27,8 @@ class _Fixture implements HttpClientAdapter {
   bool wealthReport = false;
   int? ventureValuation;
   int? ventureFee;
+  bool csvImport = false;
+  List<Json>? imported;
   final caps = [450000, 150000, 225000];
   int writes = 0;
   Json get plan => {
@@ -195,6 +197,7 @@ class _Fixture implements HttpClientAdapter {
       case '/categories':
         result = [
           {'name': 'Makan', 'id': 'c', 'key': 'food'},
+          if (csvImport) {'name': 'Lainnya', 'id': 'other', 'key': 'other'},
           if (budgeting) ...[
             {'name': 'Transportasi', 'id': 't', 'key': 'transportation'},
             {'name': 'Belanja', 'id': 's', 'key': 'shopping'},
@@ -554,6 +557,15 @@ class _Fixture implements HttpClientAdapter {
         };
       case '/transactions/reviewed':
         final body = options.data as Json;
+        if (body['operation'] == 'import') {
+          imported = rowsOf(body['payload']);
+          result = {
+            'command': body['command'],
+            'operation': 'import',
+            'ids': ['imported'],
+          };
+          break;
+        }
         if (body['operation'] == 'ventureCash') {
           expectSync(body['rows'], [
             {'id': 'fee-journal', 'version': 'v1'},
@@ -1137,6 +1149,46 @@ void main() {
       expect(t.takeException(), isNull);
     });
     for (final width in [320, 393]) {
+      testWidgets('Pemetaan CSV impor di $width dp', (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width.toDouble(), width == 320 ? 640 : 852);
+        addTearDown(t.view.reset);
+        final fixture = _Fixture()..csvImport = true;
+        final api = ServerSession(
+          Uri.parse('https://synthetic.invalid'),
+          Memory(),
+          adapter: fixture,
+        );
+        addTearDown(api.close);
+        await t.pumpWidget(page(GlobalKey(), ServerPage(api, hidden: false)));
+        await t.pumpAndSettle();
+        Future<void> choose(String label) async {
+          final target = find.text(label).last;
+          await t.ensureVisible(target);
+          await t.pumpAndSettle();
+          await t.tap(target);
+          await t.pumpAndSettle();
+        }
+
+        await choose('Masuk');
+        await choose('Catat di server');
+        await choose('Impor mutasi');
+        await choose('Teks mutasi');
+        await choose('CSV dengan koma');
+        await t.enterText(
+          find.byKey(const ValueKey('remote-input')),
+          'Catatan,Rupiah,Referensi,Tanggal\n"Uji, csv",-1250,SATU,2025-01-01',
+        );
+        await choose('Periksa');
+        expect(find.text('Petakan kolom mutasi'), findsOneWidget);
+        await choose('Periksa');
+        expect(find.text('SATU · Uji, csv'), findsOneWidget);
+        expect(fixture.imported, isNull);
+        await choose('Simpan');
+        expect(fixture.imported?.single['delta'], -1250);
+        expect(fixture.imported?.single['note'], 'Uji, csv');
+        expect(t.takeException(), isNull);
+      });
       testWidgets('Valuasi dan peristiwa investasi privat di $width dp', (
         t,
       ) async {

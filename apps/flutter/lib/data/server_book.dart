@@ -282,19 +282,29 @@ class ServerBook {
     if (lines.length > 20 || input.length > 5500) {
       throw const FormatException('Maksimal 20 baris dan 5.500 karakter.');
     }
+    return statementRows([
+      for (final line in lines) line.split(RegExp(r'[;\t]')),
+    ]);
+  }
+
+  List<Json> statementRows(List<List<String>> lines, {bool dateOnly = false}) {
+    if (lines.isEmpty || lines.length > 20) {
+      throw const FormatException('Impor 1–20 baris mutasi per kelompok.');
+    }
     final seen = <String>{};
+    final today = now;
     return [
       for (final (i, line) in lines.indexed)
         (() {
-          final parts = line
-              .split(RegExp(r'[;\t]'))
-              .map((s) => s.trim())
-              .toList();
+          final parts = line.map((s) => s.trim()).toList();
           final error = FormatException(
             'Periksa baris ${i + 1} dan referensi ganda.',
           );
           if (parts.length != 4) throw error;
-          final [ref, stamp, value, note] = parts;
+          final [ref, date, value, note] = parts;
+          final stamp = dateOnly && parseCalendarDate(date) != null
+              ? '$date 00:00'
+              : date;
           final reference = ref.toUpperCase();
           final d = DateTime.tryParse('${stamp.replaceFirst(' ', 'T')}:00Z');
           final delta = int.tryParse(value);
@@ -302,7 +312,7 @@ class ServerBook {
               !seen.add(reference) ||
               d == null ||
               '${dayOf(d)} ${timeLabel(d)}' != stamp ||
-              d.isAfter(now) ||
+              d.isAfter(today) ||
               !RegExp(r'^[+-]?\d{1,12}$').hasMatch(value) ||
               delta == null ||
               delta == 0 ||
