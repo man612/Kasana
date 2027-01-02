@@ -1,6 +1,8 @@
 # Lajur. · man612/Kasana
 
-**Khusus cabang `product/flutter-indonesia`** — mandat terbaru Yasman memakai Flutter di `apps/flutter`. Mulai dari [serah terima paling atas](docs/EXPO-HANDOFF.md) dan [matriks](docs/FLUTTER-PARITAS.md). Arahan historis Expo di bawah tetap berlaku untuk jalur Expo. Jangan memindahkan pekerjaan Flutter ke branch Expo. Hemat token dengan membaca bagian yang relevan, membatasi keluaran log dan memberi laporan singkat. Pertahankan verifikasi dan satu penulis Git. Yasman menghentikan sesi ini setelah penyimpanan ke GitHub. Mandat lanjutan untuk AI akun berikutnya ada di bagian teratas handoff. Saat Yasman meminta lanjut di akun berikutnya, gunakan HEAD terbaru cabang Flutter.
+**Khusus cabang `product/flutter-indonesia`** — mandat terbaru Yasman memakai Flutter di `apps/flutter`. Mulai dari [serah terima paling atas](docs/EXPO-HANDOFF.md) dan [matriks](docs/FLUTTER-PARITAS.md). Arahan historis Expo di bawah berlaku untuk jalur Expo. Hemat token dengan membaca bagian yang relevan, membatasi keluaran log dan memberi laporan singkat. Pertahankan verifikasi dan satu penulis Git. Gunakan HEAD terbaru cabang Flutter.
+
+**Keputusan tetap Yasman, 2 Januari 2027 WIB.** LAJUR khusus Indonesia. IDR adalah satu-satunya mata uang pengguna. Zona buku WIB, WITA dan WIT. Integrasi bank luar negeri di luar cakupan. Seluruh fitur AI dan otomasi berbasis AI ditunda sampai Yasman meminta kembali. Aturan kategori dan penjadwalan berbasis aturan tetap masuk cakupan. Pertahankan mesin kurs internal untuk fungsi perhitungan yang sudah ada. Pengujian HP ditunda pada tahap penuntasan fungsi sebelum rombak UI/UX.
 
 Keputusan Yasman, 30 Desember 2026. Jalur produk ini berawal dari main. Aturan Kotlin, Compose UI, lab, checkpoint desain lama dan urutan roadmap web bersifat historis. Pertahankan riwayat, lisensi AGPL-3.0-only, pemberitahuan modifikasi, atribusi MoneyMatter, LICENSE, docs/upstream/CLA.md, identitas dan aset asli.
 

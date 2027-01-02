@@ -4,6 +4,8 @@
 
 Kesampingkan pengujian HP pada tahap ini. Lanjutkan pemeriksaan host, API sintetis dan CI dengan Flutter sebagai jalur utama. Prioritaskan koreksi jadwal, rekonsiliasi transaksi, penyelarasan antar buku dan fungsi wajib lain pada [matriks paritas](FLUTTER-PARITAS.md) sebelum perombakan UI/UX. Riwayat validasi Moto G45 tetap tercatat di bawah untuk tahap selanjutnya.
 
+**Cakupan tetap produk.** LAJUR khusus Indonesia, IDR sebagai satu-satunya mata uang pengguna, dan zona buku WIB/WITA/WIT. Integrasi bank luar negeri dan pilihan mata uang lain di luar cakupan. Tunda seluruh fitur dan otomasi berbasis AI sampai Yasman meminta kembali. Otomasi berbasis aturan tetap bisa dilanjutkan. Keputusan ini juga tercatat di [AGENTS](../AGENTS.md), [produk](../PRODUCT.md) dan [matriks paritas](FLUTTER-PARITAS.md). Gunakan bagian ini sebagai mandat terbaru.
+
 ## Flutter · penyuntingan jadwal manual
 
 Lanjutan dari [ed3554fc0](https://github.com/man612/Kasana/commit/ed3554fc03ecd23235e818f455ad5693e83600c5). **Tagihan → Ubah jadwal** meninjau nama, nominal IDR, frekuensi dan jatuh tempo pada jadwal manual yang aktif. Perubahan mempertahankan identitas periode terbuka, riwayat periode selesai dan batas jumlah pembayaran. Jatuh tempo baru harus berada sesudah periode yang sudah selesai. Tagihan otomatis dapat disunting setelah pencatatan otomatis dimatikan.
